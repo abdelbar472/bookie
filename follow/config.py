@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     AUTH_GRPC_PORT: int = 50051
 
     # gRPC – this service exposes a gRPC server
-    GRPC_HOST: str = "0.0.0.0"       # bind address
+    GRPC_HOST: str = "127.0.0.1"       # bind address
     GRPC_PORT: int = 50052
 
     # gRPC – address other services use to reach THIS service

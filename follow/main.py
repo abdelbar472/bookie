@@ -60,14 +60,14 @@ app = FastAPI(
 async def log_requests(request: Request, call_next):
     t0 = time.time()
     print(
-        f"→ {request.method} {request.url.path} "
+        f">> {request.method} {request.url.path} "
         f"from {request.client.host if request.client else '?'}",
         flush=True,
     )
     response = await call_next(request)
     elapsed = time.time() - t0
     print(
-        f"← {request.method} {request.url.path} "
+        f"<< {request.method} {request.url.path} "
         f"- {response.status_code} ({elapsed:.3f}s)",
         flush=True,
     )
