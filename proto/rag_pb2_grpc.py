@@ -43,6 +43,11 @@ class RagServiceStub(object):
                 request_serializer=rag__pb2.TrackInteractionRequest.SerializeToString,
                 response_deserializer=rag__pb2.TrackInteractionResponse.FromString,
                 _registered_method=True)
+        self.IndexBooks = channel.unary_unary(
+                '/rag.RagService/IndexBooks',
+                request_serializer=rag__pb2.IndexBooksRequest.SerializeToString,
+                response_deserializer=rag__pb2.IndexBooksResponse.FromString,
+                _registered_method=True)
 
 
 class RagServiceServicer(object):
@@ -55,6 +60,12 @@ class RagServiceServicer(object):
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def IndexBooks(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
 
 def add_RagServiceServicer_to_server(servicer, server):
     rpc_method_handlers = {
@@ -62,6 +73,11 @@ def add_RagServiceServicer_to_server(servicer, server):
                     servicer.TrackInteraction,
                     request_deserializer=rag__pb2.TrackInteractionRequest.FromString,
                     response_serializer=rag__pb2.TrackInteractionResponse.SerializeToString,
+            ),
+            'IndexBooks': grpc.unary_unary_rpc_method_handler(
+                    servicer.IndexBooks,
+                    request_deserializer=rag__pb2.IndexBooksRequest.FromString,
+                    response_serializer=rag__pb2.IndexBooksResponse.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
@@ -92,6 +108,33 @@ class RagService(object):
             '/rag.RagService/TrackInteraction',
             rag__pb2.TrackInteractionRequest.SerializeToString,
             rag__pb2.TrackInteractionResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def IndexBooks(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/rag.RagService/IndexBooks',
+            rag__pb2.IndexBooksRequest.SerializeToString,
+            rag__pb2.IndexBooksResponse.FromString,
             options,
             channel_credentials,
             insecure,
