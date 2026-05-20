@@ -17,7 +17,7 @@ logger = logging.getLogger(__name__)
 class BookService(book_v4_pb2_grpc.BookServiceServicer):
 
     async def GetBook(self, request, context):
-        """Get book by ISBN - Safe version"""
+        """Get book by ISBN - with Auto Enrichment"""
         isbn = request.isbn.strip() if request.isbn else ""
         logger.info(f"gRPC GetBook called with ISBN: {isbn}")
 
@@ -30,11 +30,18 @@ class BookService(book_v4_pb2_grpc.BookServiceServicer):
             book_data = await db.get_book_by_isbn(isbn)
 
             if not book_data:
+                logger.info(f"Book {isbn} not found → Starting auto-enrichment")
+
+                # Auto trigger enrichment
+                from services.enrichment import enrichment_service
+                # Run enrichment in background
+                asyncio.create_task(enrichment_service.enrich_by_isbn(isbn))
+
                 context.set_code(grpc.StatusCode.NOT_FOUND)
-                context.set_details(f"Book with ISBN {isbn} not found")
+                context.set_details(f"Book with ISBN {isbn} not found. Enrichment started. Try again in a few seconds.")
                 return book_v4_pb2.GetBookResponse()
 
-            # Safe field extraction
+            # Book found → return it
             return book_v4_pb2.GetBookResponse(
                 book=book_v4_pb2.BookPayload(
                     isbn=str(book_data.get("isbn_13") or book_data.get("isbn") or book_data.get("isbn_10") or isbn),
@@ -50,7 +57,7 @@ class BookService(book_v4_pb2_grpc.BookServiceServicer):
         except Exception as exc:
             logger.error(f"Error in GetBook (ISBN {isbn}): {exc}", exc_info=True)
             context.set_code(grpc.StatusCode.INTERNAL)
-            context.set_details(f"Internal error: {str(exc)[:100]}")  # ← Show real error
+            context.set_details("Internal server error")
             return book_v4_pb2.GetBookResponse()
     async def GetBookByWorkId(self, request, context):
         """Keep backward compatibility."""
