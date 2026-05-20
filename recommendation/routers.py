@@ -24,6 +24,17 @@ class InteractionEventBody(BaseModel):
     interaction_type: str
     value: float = 1.0
 
+    model_config = {
+        "json_schema_extra": {
+            "example": {
+                "user_id": "alice123",
+                "book_id": "9780451524935",
+                "interaction_type": "like",
+                "value": 1.0,
+            },
+        },
+    }
+
 
 @router.post("/recommend")
 async def recommend(
