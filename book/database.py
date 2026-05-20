@@ -36,16 +36,22 @@ class Database:
     # ====================== BOOKS ======================
     @classmethod
     async def save_book(cls, book: BookProfile):
+        """Save book and ensure ISBNs are indexed for fast lookup."""
         collection = cls.db[settings.BOOKS_COLLECTION]
         data = book.model_dump(by_alias=True, exclude_none=True)
         data["last_enriched_at"] = datetime.utcnow()
+
+        # Extract ISBNs for easier querying
+        if book.editions:
+            data["isbn_13"] = next((e.isbn_13 for e in book.editions if e.isbn_13), None)
+            data["isbn_10"] = next((e.isbn_10 for e in book.editions if e.isbn_10), None)
 
         await collection.update_one(
             {"_id": book.work_id},
             {"$set": data},
             upsert=True
         )
-        logger.info(f"Saved book: {book.title}")
+        logger.info(f"Saved book: {book.title} (ISBNs stored)")
 
     @classmethod
     async def get_book(cls, work_id: str) -> Optional[Dict]:
@@ -63,6 +69,37 @@ class Database:
             {"$text": {"$search": query}}
         ).skip(skip).limit(limit)
         return await cursor.to_list(length=None)
+    # @classmethod
+    # async def get_book_by_isbn(cls, isbn: str) -> Optional[Dict]:
+    #     """Get book by ISBN."""
+    #     return await cls.db[settings.BOOKS_COLLECTION].find_one({"isbn": isbn})
+
+    @classmethod
+    async def get_book_by_isbn(cls, isbn: str) -> Optional[Dict]:
+        """Get book by ISBN with better error handling."""
+        if not cls.db:
+            await cls.connect()
+
+        try:
+            collection = cls.db[settings.BOOKS_COLLECTION]
+
+            # Multiple possible locations for ISBN
+            query = {
+                "$or": [
+                    {"isbn": isbn},
+                    {"isbn_13": isbn},
+                    {"isbn_10": isbn},
+                    {"editions.isbn_13": isbn},
+                    {"editions.isbn_10": isbn},
+                ]
+            }
+
+            book = await collection.find_one(query)
+            return book
+
+        except Exception as e:
+            logger.error(f"Database error in get_book_by_isbn({isbn}): {e}")
+            raise
 
     # ====================== AUTHORS ======================
     @classmethod

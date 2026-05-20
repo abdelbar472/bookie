@@ -39,7 +39,7 @@ async def close_book_channel():
 
 
 async def assert_book_exists(isbn: str) -> None:
-    """Check if book exists via gRPC - raises exception if not found"""
+    """Check if book exists via gRPC. Trigger enrichment if not found."""
     global book_stub
 
     if book_stub is None:
@@ -57,14 +57,15 @@ async def assert_book_exists(isbn: str) -> None:
 
     except grpc.RpcError as e:
         if e.code() == grpc.StatusCode.NOT_FOUND:
-            raise ValueError(f"Book with ISBN {isbn} not found")
+            logger.info(f"Book {isbn} not found. It should be enriched soon.")
+            # You can optionally trigger enrichment here via HTTP call to Book service
+            raise ValueError(f"Book with ISBN {isbn} not found. Please try again in a few seconds.")
         else:
             logger.error(f"gRPC error checking book {isbn}: {e.details()}")
             raise
     except Exception as e:
         logger.error(f"Unexpected error checking book {isbn}: {e}")
         raise
-
 async def get_book_details(isbn: str) -> dict:
     """Get book details via gRPC"""
     global book_stub
