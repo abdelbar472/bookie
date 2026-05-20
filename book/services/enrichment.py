@@ -17,30 +17,100 @@ from database import db
 logger = logging.getLogger(__name__)
 
 
+class SimpleExternalClient:
+    async def fetch_by_isbn(self, isbn: str):
+        items = await fetch_google_books(f"isbn:{isbn}", max_results=1)
+        if items:
+            vol = items[0].get("volumeInfo", {})
+            title = vol.get("title", "Unknown Title")
+            author = vol.get("authors", ["Unknown"])[0] if vol.get("authors") else "Unknown"
+            # Get publish year
+            pub_date = vol.get("publishedDate", "")
+            year = None
+            if pub_date:
+                try:
+                    year = int(pub_date.split("-")[0])
+                except Exception:
+                    pass
+            from models.book import BookProfile
+            return BookProfile(
+                work_id=f"{slugify(title)}-{slugify(author) if author != 'Unknown' else isbn}",
+                title=title,
+                primary_author=author,
+                authors=vol.get("authors", ["Unknown"]),
+                description=vol.get("description", ""),
+                first_published_year=year,
+                image_url=vol.get("imageLinks", {}).get("thumbnail", "")
+            )
+        return None
+
+    async def search_books(self, query: str, limit: int = 1):
+        items = await fetch_google_books(query, max_results=limit)
+        books = []
+        for item in items:
+            vol = item.get("volumeInfo", {})
+            title = vol.get("title", "Unknown Title")
+            author = vol.get("authors", ["Unknown"])[0] if vol.get("authors") else "Unknown"
+            pub_date = vol.get("publishedDate", "")
+            year = None
+            if pub_date:
+                try:
+                    year = int(pub_date.split("-")[0])
+                except Exception:
+                    pass
+            from models.book import BookProfile
+            books.append(BookProfile(
+                work_id=f"{slugify(title)}-{slugify(author) if author != 'Unknown' else 'unk'}",
+                title=title,
+                primary_author=author,
+                authors=vol.get("authors", ["Unknown"]),
+                description=vol.get("description", ""),
+                first_published_year=year,
+                image_url=vol.get("imageLinks", {}).get("thumbnail", "")
+            ))
+        return books
+
+
 class EnrichmentService:
+    def __init__(self):
+        self.client = SimpleExternalClient()
 
     # ====================== BOOK ======================
-    async def enrich_book(self, query: str) -> Optional[BookProfile]:
-        """Enrich single book with rich description"""
-        logger.info(f"Enriching book: {query}")
+    async def enrich_by_isbn(self, isbn: str):
+        """Enrich book directly using ISBN"""
+        try:
+            logger.info(f"🔄 Starting enrichment by ISBN: {isbn}")
 
-        raw_items = await fetch_all_sources(query, max_results=15)
-        if not raw_items:
-            logger.warning(f"No data found for book: {query}")
+            if not self.client:
+                logger.error("❌ No external client found in EnrichmentService")
+                return None
+
+            # Try direct ISBN fetch
+            book_profile = await self.client.fetch_by_isbn(isbn)
+
+            if book_profile:
+                # Make sure the requested ISBN is included
+                if not any(e.isbn_13 == isbn or e.isbn_10 == isbn for e in book_profile.editions):
+                    from models.book import Edition
+                    book_profile.editions.append(Edition(edition_id=isbn, isbn_13=isbn))
+                    
+                await db.save_book(book_profile)
+                logger.info(f"✅ Enriched by ISBN: {book_profile.title}")
+                return book_profile
+
+            # Fallback: search with ISBN
+            logger.warning(f"Direct fetch failed, trying search with ISBN {isbn}")
+            results = await self.client.search_books(isbn, limit=1)
+
+            if results and len(results) > 0:
+                book_profile = results[0]
+                await db.save_book(book_profile)
+                logger.info(f"✅ Enriched via search fallback: {book_profile.title}")
+                return book_profile
+
+        except Exception as e:
+            logger.error(f"❌ Failed to enrich book by ISBN {isbn}: {e}", exc_info=True)
             return None
-
-        works = self._group_editions_strong(raw_items)
-        if not works:
-            return None
-
-        best = works[0]
-        wiki = await resolve_book_wikipedia(best["title"], best.get("primary_author"))
-
-        profile = self._build_rich_book_profile(best, wiki)
-        await db.save_book(profile)
-
-        logger.info(f"✅ Book enriched: {profile.title}")
-        return profile
 
     def _group_editions_strong(self, raw_items: List[Dict]) -> List[Dict]:
         groups = {}
