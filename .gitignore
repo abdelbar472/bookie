@@ -4,6 +4,10 @@
 *.env
 **/.env
 **/.env.*
+.env.local
+.env.development
+.env.test
+.env.production
 
 # Ignore .env files
 *.env
