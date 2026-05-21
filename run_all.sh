@@ -13,6 +13,7 @@ NC='\033[0m'
 PIDS=()
 
 # Assigned HTTP ports
+GATEWAY_HTTP_PORT=8000
 AUTH_HTTP_PORT=8001
 USER_HTTP_PORT=8002
 FOLLOW_HTTP_PORT=8003
@@ -79,8 +80,13 @@ start_service "rag" "rag.main" "$RAG_HTTP_PORT" "rag"
 start_service "recommendation" "recommendation.main" "$RECOMMENDATION_HTTP_PORT" "recommendation"
 start_service "social" "social.main" "$SOCIAL_HTTP_PORT" "social"
 
+# Start the Gateway pointing to all of the above
+start_service "api_gateway" "api_gateway.main" "$GATEWAY_HTTP_PORT" "api_gateway"
+
 echo "========================================"
 echo "Services started"
+echo ""
+echo "API Gateway:    http://localhost:${GATEWAY_HTTP_PORT}/"
 echo ""
 echo "API Docs:"
 echo "  Auth:           http://localhost:${AUTH_HTTP_PORT}/docs"
