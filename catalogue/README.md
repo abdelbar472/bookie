@@ -63,4 +63,88 @@ HTTP_VERIFY_SSL=false
 
 The service reads root `.env` and `catalogue/.env`. Real environment variables always win.
 
-If MongoDB is unreachable the process still starts; `/health` reports `
+If MongoDB is unreachable the process still starts; `/health` reports `"mongodb": false` (status `degraded`) and catalogue routes return HTTP 503.
+
+---
+
+## Kafka events
+
+Every successful upsert publishes an event that Discovery consumes to re-embed only the affected books:
+
+| Topic | Triggered by |
+|-------|--------------|
+| `catalogue.book.ingested` | Book search, ingest, series ingest, author search/resolve |
+| `catalogue.author.upserted` | Author search / resolve |
+| `catalogue.series.ingested` | Series ingest |
+
+Kafka is optional. If the broker is down, events are skipped and the HTTP/gRPC APIs keep working.
+
+---
+
+## gRPC BookService (port 50057)
+
+| RPC | Purpose |
+|-----|---------|
+| `GetBook` | Lookup by ISBN-13 or ISBN-10 (used by Core for shelf validation) |
+| `GetBooksByIds` | Fetch by stable catalogue id (used by Discovery indexing) |
+| `GetBooksByAuthor` | All books by an author |
+| `Health` | Server + MongoDB status |
+
+If the gRPC port is already in use, only the gRPC server is skipped — the HTTP API continues to work.
+
+Regenerate stubs after changing a contract:
+
+```bash
+python -m grpc_tools.protoc -I. --python_out=. --grpc_python_out=. \
+  proto/book_v4.proto proto/recommendation.proto
+```
+
+---
+
+## Main HTTP endpoints
+
+| Method | Path | Purpose |
+|--------|------|---------|
+| `GET` | `/health` | Service, MongoDB, Kafka, gRPC status |
+| `GET` | `/api/v1/catalogue/sources/*` | Test individual external sources |
+| `GET` | `/api/v1/catalogue/search?q=...` | Search books + authors + series |
+| `GET` | `/api/v1/catalogue/books/search?q=...` | Search books (fetch + store) |
+| `POST` | `/api/v1/catalogue/books/ingest` | Ingest books for a query |
+| `GET` | `/api/v1/catalogue/books` / `{id}` | List / get books |
+| `GET` | `/api/v1/catalogue/authors/search?q=...` | Search / resolve authors |
+| `POST` | `/api/v1/catalogue/authors/resolve` | Resolve author + ingest their books |
+| `GET` | `/api/v1/catalogue/authors` / `{id}` | List / get authors |
+| `GET` | `/api/v1/catalogue/series/search?q=...` | Search series |
+| `POST` | `/api/v1/catalogue/series/ingest` | Ingest one series |
+| `GET` | `/api/v1/catalogue/series` / `{id}` | List / get series |
+
+The `/sources/*` endpoints call external APIs directly and do not require MongoDB.
+
+**Arabic example**
+
+```bash
+curl "http://127.0.0.1:8001/api/v1/catalogue/books/search?q=%D8%A7%D9%84%D8%AE%D9%8A%D9%85%D9%8A%D8%A7%D8%A1"
+```
+
+---
+
+## Storage
+
+MongoDB collections: `books`, `authors`, `series`.
+
+Record IDs are stable hashes derived from natural keys, so repeated ingests update instead of duplicating. Arabic text is normalized (`أإآا`, `ى/ي`, `ة/ه`, diacritics, tatweel) before both storage and search.
+
+---
+
+## Postman
+
+Import `Bookiev2-Catalogue.postman_collection.json` from the repo root.
+
+---
+
+## Notes for production / hosting
+
+- Prefer environment variables over committed `.env` files.
+- Provide a real `GOOGLE_BOOKS_API_KEY` for better coverage and higher quotas.
+- MongoDB and (optionally) Kafka should be available before heavy ingest traffic.
+- The gRPC port (`50057`) must be reachable by Core and Discovery inside your network.
