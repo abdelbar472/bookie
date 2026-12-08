@@ -1,0 +1,70 @@
+<mxfile host="app.diagrams.net" pages="1" agent="bookiev2">
+  <diagram id="svc-functions-page" name="Services and Functions">
+    <mxGraphModel dx="1422" dy="762" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1600" pageHeight="1100" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="svc-title" value="&lt;b style='font-size:18px'&gt;Bookiev2 — Services and Functions&lt;/b&gt;" style="text;html=1;align=left;verticalAlign=middle;fontColor=#222222;strokeColor=none;fillColor=none;fontSize=18;" vertex="1" parent="1">
+          <mxGeometry x="40" y="30" width="1260" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="svc-core" value="&lt;b style='font-size:15px'&gt;core&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;font style='font-size:12px'&gt;• Auth — register / login / JWT&lt;br&gt;• User — profiles&lt;br&gt;• Follow — follow / unfollow&lt;br&gt;• Social — posts / feed&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;fontColor=#ffffff;fillColor=#7D3C98;strokeColor=#62318A;" vertex="1" parent="1">
+          <mxGeometry x="40" y="110" width="300" height="180" as="geometry" />
+        </mxCell>
+        <mxCell id="svc-catalogue" value="&lt;b style='font-size:15px'&gt;catalogue&lt;/b&gt;  (port 8001)&lt;br&gt;&lt;br&gt;&lt;font style='font-size:12px'&gt;&lt;b&gt;Books&lt;/b&gt; — list · search · ingest · get&lt;br&gt;&lt;b&gt;Authors&lt;/b&gt; — list · search · resolve&lt;br&gt;&lt;b&gt;Series&lt;/b&gt; — list · search · ingest&lt;br&gt;&lt;b&gt;Cross search&lt;/b&gt; — GET /search&lt;br&gt;&lt;b&gt;gRPC BookService&lt;/b&gt; — :50057&lt;br&gt;&lt;br&gt;&lt;b&gt;Source tests&lt;/b&gt; — GET /sources/&lt;br&gt;google-books · openlibrary · internet-archive&lt;br&gt;wikipedia · resolve-author · all&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;fontColor=#ffffff;fillColor=#1061B0;strokeColor=#0D5091;" vertex="1" parent="1">
+          <mxGeometry x="380" y="110" width="420" height="300" as="geometry" />
+        </mxCell>
+        <mxCell id="svc-discovery" value="&lt;b style='font-size:15px'&gt;discovery&lt;/b&gt;  (port 8002)&lt;br&gt;&lt;br&gt;&lt;font style='font-size:12px'&gt;&lt;b&gt;Embeddings&lt;/b&gt; — POST /vectors/books/reindex&lt;br&gt;&lt;b&gt;Semantic search&lt;/b&gt; — GET /vectors/books/search?q=…&lt;br&gt;&lt;b&gt;User vector&lt;/b&gt; — POST /vectors/users&lt;br&gt;&lt;b&gt;Recommendations&lt;/b&gt; — GET /vectors/recommendations?user_id=…&lt;br&gt;&lt;b&gt;RAG&lt;/b&gt; — POST /rag/ask&lt;br&gt;&lt;b&gt;Events&lt;/b&gt; — GET /events/status&lt;br&gt;&lt;b&gt;gRPC RecommendationService&lt;/b&gt; — :50056&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;fontColor=#ffffff;fillColor=#00897B;strokeColor=#00695C;" vertex="1" parent="1">
+          <mxGeometry x="840" y="110" width="460" height="300" as="geometry" />
+        </mxCell>
+        <mxCell id="svc-external" value="&lt;b style='font-size:14px'&gt;External APIs&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:11px'&gt;Google Books (GOOGLE_BOOKS_API_KEY)&lt;br&gt;OpenLibrary · Internet Archive · Wikipedia (ar/en)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=left;verticalAlign=middle;spacingLeft=10;spacingRight=10;fontColor=#ffffff;fillColor=#6D4C41;strokeColor=#4E342E;" vertex="1" parent="1">
+          <mxGeometry x="40" y="470" width="300" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="svc-kafka" value="&lt;b style='font-size:14px'&gt;Kafka&lt;/b&gt;  :9092 (KRaft)&lt;br&gt;&lt;font style='font-size:11px'&gt;catalogue.book.ingested&lt;br&gt;catalogue.author.upserted&lt;br&gt;catalogue.series.ingested&lt;br&gt;core.user.interaction&lt;br&gt;producers: catalogue · core&lt;br&gt;group: discovery-indexer&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=left;verticalAlign=middle;spacingLeft=10;spacingRight=10;fontColor=#3E2723;fillColor=#F9A825;strokeColor=#C77F00;" vertex="1" parent="1">
+          <mxGeometry x="380" y="470" width="420" height="170" as="geometry" />
+        </mxCell>
+        <mxCell id="svc-qdrant" value="&lt;b style='font-size:14px'&gt;Qdrant&lt;/b&gt;  :6333&lt;br&gt;&lt;font style='font-size:11px'&gt;catalogue_books · catalogue_users&lt;br&gt;384-dim multilingual embeddings (FastEmbed)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=left;verticalAlign=middle;spacingLeft=10;spacingRight=10;fontColor=#ffffff;fillColor=#C62828;strokeColor=#8E0000;" vertex="1" parent="1">
+          <mxGeometry x="840" y="470" width="460" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="svc-mongo" value="&lt;b style='font-size:14px'&gt;MongoDB&lt;/b&gt;  :27017&lt;br&gt;&lt;font style='font-size:11px'&gt;db: bookiev2_catalogue&lt;br&gt;collections: books · authors · series&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=left;verticalAlign=middle;spacingLeft=10;spacingRight=10;fontColor=#ffffff;fillColor=#2E7D32;strokeColor=#1B5E20;" vertex="1" parent="1">
+          <mxGeometry x="380" y="680" width="420" height="140" as="geometry" />
+        </mxCell>
+        <mxCell id="svc-openai" value="&lt;b style='font-size:13px'&gt;OpenAI (optional)&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:11px'&gt;RAG_ANSWER_MODE=auto + OPENAI_API_KEY; otherwise extractive context&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=left;verticalAlign=middle;spacingLeft=10;spacingRight=10;fontColor=#ffffff;fillColor=#6A1B9A;strokeColor=#4A148C;" vertex="1" parent="1">
+          <mxGeometry x="840" y="660" width="460" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="svc-note" value="&lt;b&gt;gRPC:&lt;/b&gt; BookService (:50057) and RecommendationService (:50056) remain available for direct clients. core publishes core.user.interaction to Kafka; discovery updates Qdrant user vectors asynchronously. Kafka indexing resolves books over gRPC first." style="text;html=1;align=left;verticalAlign=middle;strokeColor=none;fillColor=none;fontColor=#777777;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="40" y="680" width="300" height="180" as="geometry" />
+        </mxCell>
+        <mxCell id="svc-e1" value="fetch" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;endArrow=block;endFill=1;fontSize=10;fontColor=#333333;strokeColor=#666666;" edge="1" parent="1" source="svc-catalogue" target="svc-external">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="svc-e2" value="produce: catalogue events" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;endArrow=block;endFill=1;fontSize=10;fontColor=#333333;strokeColor=#F9A825;" edge="1" parent="1" source="svc-catalogue" target="svc-kafka">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="svc-e3" value="consume → reindex / user vectors" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;endArrow=block;endFill=1;fontSize=10;fontColor=#333333;strokeColor=#F9A825;" edge="1" parent="1" source="svc-kafka" target="svc-discovery">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="svc-e4" value="store" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;endArrow=block;endFill=1;fontSize=10;fontColor=#333333;strokeColor=#666666;" edge="1" parent="1" source="svc-catalogue" target="svc-mongo">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="svc-e5" value="read books" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;endArrow=block;endFill=1;fontSize=10;fontColor=#333333;strokeColor=#666666;" edge="1" parent="1" source="svc-discovery" target="svc-mongo">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="svc-e6" value="upsert / query vectors" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;endArrow=block;endFill=1;fontSize=10;fontColor=#333333;strokeColor=#666666;" edge="1" parent="1" source="svc-discovery" target="svc-qdrant">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="svc-e7" value="optional" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;endArrow=block;endFill=1;fontSize=10;fontColor=#333333;strokeColor=#666666;" edge="1" parent="1" source="svc-discovery" target="svc-openai">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="svc-e8" value="gRPC GetBook" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;endArrow=block;endFill=1;fontSize=10;fontColor=#333333;strokeColor=#7D3C98;" edge="1" parent="1" source="svc-core" target="svc-catalogue">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="svc-e9" value="publish: user.interaction" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;dashed=1;strokeWidth=2;endArrow=block;endFill=1;fontSize=10;fontColor=#333333;strokeColor=#F9A825;" edge="1" parent="1" source="svc-core" target="svc-kafka">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="svc-e10" value="gRPC GetBooksBy*" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;endArrow=block;endFill=1;fontSize=10;fontColor=#333333;strokeColor=#1061B0;" edge="1" parent="1" source="svc-discovery" target="svc-catalogue">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

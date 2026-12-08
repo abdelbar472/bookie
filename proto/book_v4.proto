@@ -1,0 +1,58 @@
+syntax = "proto3";
+
+package bookiev2.book.v4;
+
+// Book lookup boundary. Implemented by the catalogue service; core and
+// discovery are clients.
+service BookService {
+  rpc GetBook (GetBookRequest) returns (GetBookResponse);
+  rpc GetBooksByIds (GetBooksByIdsRequest) returns (BooksResponse);
+  rpc GetBooksByAuthor (GetBooksByAuthorRequest) returns (BooksResponse);
+  rpc Health (HealthRequest) returns (HealthResponse);
+}
+
+message GetBookRequest {
+  string isbn = 1;
+}
+
+message GetBooksByIdsRequest {
+  repeated string ids = 1;
+}
+
+message GetBooksByAuthorRequest {
+  string name = 1;
+}
+
+message HealthRequest {}
+
+message Book {
+  string id = 1;
+  string isbn = 2;
+  string title = 3;
+  string year = 4;
+  string published_year = 5;
+  string author_id = 6;
+  string author_name = 7;
+  string publisher = 8;
+  string description = 9;
+  string language = 10;
+  string series_name = 11;
+  string cover_url = 12;
+  repeated string authors = 13;
+  repeated string subjects = 14;
+}
+
+message GetBookResponse {
+  Book book = 1;
+  bool found = 2;
+}
+
+message BooksResponse {
+  repeated Book books = 1;
+}
+
+message HealthResponse {
+  bool ok = 1;
+  string service = 2;
+  bool mongodb = 3;
+}

@@ -1,0 +1,205 @@
+{
+  "info": {
+    "_postman_id": "cb7b9c81-61fc-5d80-9c9d-de955f076a94",
+    "name": "Bookiev2 External APIs",
+    "description": "Direct tests for Google Books, OpenLibrary, Internet Archive and Wikipedia.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "noauth"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8001"
+    },
+    {
+      "key": "query",
+      "value": "الخيمياء"
+    },
+    {
+      "key": "englishQuery",
+      "value": "Harry Potter"
+    },
+    {
+      "key": "authorName",
+      "value": "نجيب محفوظ"
+    }
+  ],
+  "item": [
+    {
+      "name": "External APIs",
+      "description": "One request per external source. No MongoDB required.",
+      "item": [
+        {
+          "name": "Google Books",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/catalogue/sources/google-books?q={{englishQuery}}&limit=3",
+            "description": "Tests Google Books only. Count may be 0 if the API key is invalid/quota-limited."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });",
+                  "var data = pm.response.json();",
+                  "pm.test(\"Source reported\", function () { pm.expect(data.source).to.be.a(\"string\"); });",
+                  "pm.test(\"Count is numeric\", function () { pm.expect(data.count).to.be.a(\"number\"); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "OpenLibrary",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/catalogue/sources/openlibrary?q={{englishQuery}}&limit=3",
+            "description": "Tests OpenLibrary only."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });",
+                  "var data = pm.response.json();",
+                  "pm.test(\"Source reported\", function () { pm.expect(data.source).to.be.a(\"string\"); });",
+                  "pm.test(\"Count is numeric\", function () { pm.expect(data.count).to.be.a(\"number\"); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Internet Archive",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/catalogue/sources/internet-archive?q={{englishQuery}}&limit=3",
+            "description": "Tests Internet Archive only. Set HTTP_VERIFY_SSL=false if TLS fails locally."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });",
+                  "var data = pm.response.json();",
+                  "pm.test(\"Source reported\", function () { pm.expect(data.source).to.be.a(\"string\"); });",
+                  "pm.test(\"Count is numeric\", function () { pm.expect(data.count).to.be.a(\"number\"); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Wikipedia - Arabic",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/catalogue/sources/wikipedia?q={{query}}&limit=3",
+            "description": "Arabic query should hit ar.wikipedia.org automatically."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });",
+                  "var data = pm.response.json();",
+                  "pm.test(\"Source reported\", function () { pm.expect(data.source).to.be.a(\"string\"); });",
+                  "pm.test(\"Count is numeric\", function () { pm.expect(data.count).to.be.a(\"number\"); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Wikipedia - English",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/catalogue/sources/wikipedia?q={{englishQuery}}&limit=3",
+            "description": "English query should hit en.wikipedia.org automatically."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });",
+                  "var data = pm.response.json();",
+                  "pm.test(\"Source reported\", function () { pm.expect(data.source).to.be.a(\"string\"); });",
+                  "pm.test(\"Count is numeric\", function () { pm.expect(data.count).to.be.a(\"number\"); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Resolve author (Wikipedia + OpenLibrary)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/catalogue/sources/resolve-author?name={{authorName}}",
+            "description": "Tests Wikipedia summary + OpenLibrary author lookup together."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });",
+                  "var data = pm.response.json();",
+                  "pm.test(\"Source reported\", function () { pm.expect(data.source).to.be.a(\"string\"); });",
+                  "pm.test(\"Count is numeric\", function () { pm.expect(data.count).to.be.a(\"number\"); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "All sources",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/catalogue/sources/all?q={{englishQuery}}&limit=3",
+            "description": "Calls every source in parallel."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });",
+                  "var data = pm.response.json();",
+                  "pm.test(\"Source reported\", function () { pm.expect(data.source).to.be.a(\"string\"); });",
+                  "pm.test(\"Count is numeric\", function () { pm.expect(data.count).to.be.a(\"number\"); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    }
+  ]
+}

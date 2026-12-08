@@ -1,0 +1,634 @@
+{
+  "info": {
+    "_postman_id": "b17c575a-f53e-5408-95e8-d58ffa519acc",
+    "name": "Bookiev2 Catalogue",
+    "description": "Standalone catalogue API. The External APIs folder tests each external source individually; the other folders test MongoDB-backed search/ingest.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "noauth"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8001"
+    },
+    {
+      "key": "query",
+      "value": "الخيمياء"
+    },
+    {
+      "key": "englishQuery",
+      "value": "Harry Potter"
+    },
+    {
+      "key": "authorName",
+      "value": "نجيب محفوظ"
+    },
+    {
+      "key": "seriesName",
+      "value": "Harry Potter"
+    },
+    {
+      "key": "bookId",
+      "value": ""
+    },
+    {
+      "key": "authorId",
+      "value": ""
+    },
+    {
+      "key": "seriesId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "Health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/health",
+            "description": "Shows whether MongoDB is connected."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Catalogue service\", function () { pm.expect(pm.response.json().service).to.eql(\"bookiev2-catalogue\"); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "External APIs",
+      "description": "One request per external source. No MongoDB required.",
+      "item": [
+        {
+          "name": "Google Books",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/catalogue/sources/google-books?q={{englishQuery}}&limit=3",
+            "description": "Tests Google Books only. Count may be 0 if the API key is invalid/quota-limited."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });",
+                  "var data = pm.response.json();",
+                  "pm.test(\"Source reported\", function () { pm.expect(data.source).to.be.a(\"string\"); });",
+                  "pm.test(\"Count is numeric\", function () { pm.expect(data.count).to.be.a(\"number\"); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "OpenLibrary",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/catalogue/sources/openlibrary?q={{englishQuery}}&limit=3",
+            "description": "Tests OpenLibrary only."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });",
+                  "var data = pm.response.json();",
+                  "pm.test(\"Source reported\", function () { pm.expect(data.source).to.be.a(\"string\"); });",
+                  "pm.test(\"Count is numeric\", function () { pm.expect(data.count).to.be.a(\"number\"); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Internet Archive",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/catalogue/sources/internet-archive?q={{englishQuery}}&limit=3",
+            "description": "Tests Internet Archive only. Set HTTP_VERIFY_SSL=false if TLS fails locally."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });",
+                  "var data = pm.response.json();",
+                  "pm.test(\"Source reported\", function () { pm.expect(data.source).to.be.a(\"string\"); });",
+                  "pm.test(\"Count is numeric\", function () { pm.expect(data.count).to.be.a(\"number\"); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Wikipedia - Arabic",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/catalogue/sources/wikipedia?q={{query}}&limit=3",
+            "description": "Arabic query should hit ar.wikipedia.org automatically."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });",
+                  "var data = pm.response.json();",
+                  "pm.test(\"Source reported\", function () { pm.expect(data.source).to.be.a(\"string\"); });",
+                  "pm.test(\"Count is numeric\", function () { pm.expect(data.count).to.be.a(\"number\"); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Wikipedia - English",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/catalogue/sources/wikipedia?q={{englishQuery}}&limit=3",
+            "description": "English query should hit en.wikipedia.org automatically."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });",
+                  "var data = pm.response.json();",
+                  "pm.test(\"Source reported\", function () { pm.expect(data.source).to.be.a(\"string\"); });",
+                  "pm.test(\"Count is numeric\", function () { pm.expect(data.count).to.be.a(\"number\"); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Resolve author (Wikipedia + OpenLibrary)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/catalogue/sources/resolve-author?name={{authorName}}",
+            "description": "Tests Wikipedia summary + OpenLibrary author lookup together."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });",
+                  "var data = pm.response.json();",
+                  "pm.test(\"Source reported\", function () { pm.expect(data.source).to.be.a(\"string\"); });",
+                  "pm.test(\"Count is numeric\", function () { pm.expect(data.count).to.be.a(\"number\"); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "All sources",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/catalogue/sources/all?q={{englishQuery}}&limit=3",
+            "description": "Calls every source in parallel."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });",
+                  "var data = pm.response.json();",
+                  "pm.test(\"Source reported\", function () { pm.expect(data.source).to.be.a(\"string\"); });",
+                  "pm.test(\"Count is numeric\", function () { pm.expect(data.count).to.be.a(\"number\"); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Books",
+      "item": [
+        {
+          "name": "Search books (Arabic)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/catalogue/books/search?q={{query}}&limit=5",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });",
+                  "var data = pm.response.json();",
+                  "pm.test(\"Books array returned\", function () { pm.expect(data.items).to.be.an(\"array\"); });",
+                  "if (data.items && data.items.length && data.items[0].id) { pm.collectionVariables.set(\"bookId\", data.items[0].id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Search books (English)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/catalogue/books/search?q={{englishQuery}}&limit=5",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });",
+                  "var data = pm.response.json();",
+                  "pm.test(\"Books array returned\", function () { pm.expect(data.items).to.be.an(\"array\"); });",
+                  "if (data.items && data.items.length && data.items[0].id) { pm.collectionVariables.set(\"bookId\", data.items[0].id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ingest books",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/catalogue/books/ingest",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"{{query}}\",\n  \"limit\": 5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });",
+                  "var data = pm.response.json();",
+                  "pm.test(\"Books array returned\", function () { pm.expect(data.items).to.be.an(\"array\"); });",
+                  "if (data.items && data.items.length && data.items[0].id) { pm.collectionVariables.set(\"bookId\", data.items[0].id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List books",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/catalogue/books?limit=5",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });",
+                  "var data = pm.response.json();",
+                  "pm.test(\"Books array returned\", function () { pm.expect(data.items).to.be.an(\"array\"); });",
+                  "if (data.items && data.items.length && data.items[0].id) { pm.collectionVariables.set(\"bookId\", data.items[0].id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get book by id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/catalogue/books/{{bookId}}",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Authors",
+      "item": [
+        {
+          "name": "Search authors",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/catalogue/authors/search?q={{authorName}}&limit=5",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });",
+                  "var data = pm.response.json();",
+                  "pm.test(\"Authors array returned\", function () { pm.expect(data.items).to.be.an(\"array\"); });",
+                  "if (data.items && data.items.length && data.items[0].id) { pm.collectionVariables.set(\"authorId\", data.items[0].id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Resolve author + books",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/catalogue/authors/resolve",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{authorName}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });",
+                  "var data = pm.response.json();",
+                  "pm.test(\"Author resolved\", function () { pm.expect(data.author).to.have.property(\"id\"); });",
+                  "if (data.author && data.author.id) { pm.collectionVariables.set(\"authorId\", data.author.id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List authors",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/catalogue/authors?limit=5",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });",
+                  "var data = pm.response.json();",
+                  "pm.test(\"Authors array returned\", function () { pm.expect(data.items).to.be.an(\"array\"); });",
+                  "if (data.items && data.items.length && data.items[0].id) { pm.collectionVariables.set(\"authorId\", data.items[0].id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get author by id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/catalogue/authors/{{authorId}}",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Series",
+      "item": [
+        {
+          "name": "Search series",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/catalogue/series/search?q={{seriesName}}&limit=5",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });",
+                  "var data = pm.response.json();",
+                  "pm.test(\"Series array returned\", function () { pm.expect(data.items).to.be.an(\"array\"); });",
+                  "if (data.items && data.items.length && data.items[0].id) { pm.collectionVariables.set(\"seriesId\", data.items[0].id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ingest series",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/catalogue/series/ingest",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{seriesName}}\",\n  \"limit\": 5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });",
+                  "var data = pm.response.json();",
+                  "pm.test(\"Series ingested\", function () { pm.expect(data.series).to.have.property(\"id\"); });",
+                  "if (data.series && data.series.id) { pm.collectionVariables.set(\"seriesId\", data.series.id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List series",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/catalogue/series?limit=5",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });",
+                  "var data = pm.response.json();",
+                  "pm.test(\"Series array returned\", function () { pm.expect(data.items).to.be.an(\"array\"); });",
+                  "if (data.items && data.items.length && data.items[0].id) { pm.collectionVariables.set(\"seriesId\", data.items[0].id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get series by id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/catalogue/series/{{seriesId}}",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Combined",
+      "item": [
+        {
+          "name": "Search everything",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/catalogue/search?q={{query}}&limit=5",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

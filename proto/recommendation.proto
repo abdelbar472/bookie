@@ -1,0 +1,63 @@
+syntax = "proto3";
+
+package bookiev2.recommendation.v1;
+
+// Recommendation boundary. Implemented by the discovery service; core is a
+// client for interaction tracking.
+service RecommendationService {
+  rpc UpdateUserProfile (UpdateUserProfileRequest) returns (UpdateUserProfileResponse);
+  rpc Recommend (RecommendRequest) returns (RecommendResponse);
+  rpc AskRag (AskRagRequest) returns (AskRagResponse);
+  rpc Health (HealthRequest) returns (HealthResponse);
+}
+
+message InteractionEvent {
+  string user_id = 1;
+  string book_id = 2;
+  string interaction_type = 3;
+  float value = 4;
+}
+
+message UpdateUserProfileRequest {
+  InteractionEvent event = 1;
+  string profile_text = 2;
+}
+
+message UpdateUserProfileResponse {
+  bool success = 1;
+}
+
+message RecommendRequest {
+  string user_id = 1;
+  int32 limit = 2;
+}
+
+message AskRagRequest {
+  string question = 1;
+  int32 limit = 2;
+}
+
+message Hit {
+  string book_id = 1;
+  float score = 2;
+  string title = 3;
+  repeated string authors = 4;
+  string language = 5;
+}
+
+message RecommendResponse {
+  repeated Hit hits = 1;
+}
+
+message AskRagResponse {
+  string answer = 1;
+  string mode = 2;
+}
+
+message HealthRequest {}
+
+message HealthResponse {
+  bool ok = 1;
+  bool qdrant = 2;
+  bool kafka = 3;
+}

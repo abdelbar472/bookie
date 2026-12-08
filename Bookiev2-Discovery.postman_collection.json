@@ -1,0 +1,116 @@
+{
+  "info": {
+    "_postman_id": "446186a6-2f08-5eb9-bd26-2d309234c4a2",
+    "name": "Bookiev2 Discovery",
+    "description": "Qdrant embeddings, semantic search, recommendations and RAG. Flat collection: 7 ready-to-run requests, no folders or scripts.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Health",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "http://127.0.0.1:8002/health"
+      }
+    },
+    {
+      "name": "1. Reindex Books",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"limit\": 5000}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "http://127.0.0.1:8002/api/v1/discovery/vectors/books/reindex"
+      }
+    },
+    {
+      "name": "2. Semantic Search (Arabic)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "http://127.0.0.1:8002/api/v1/discovery/vectors/books/search?q=%D8%A7%D9%84%D8%AE%D9%8A%D9%85%D9%8A%D8%A7%D8%A1&limit=5"
+      }
+    },
+    {
+      "name": "2. Semantic Search (English)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "http://127.0.0.1:8002/api/v1/discovery/vectors/books/search?q=wizard%20school&limit=5"
+      }
+    },
+    {
+      "name": "3. Upsert User Vector",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"user_id\": \"user-1\", \"liked_book_ids\": [\"BOOK_ID\"], \"profile_text\": \"Arabic fantasy novels\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "http://127.0.0.1:8002/api/v1/discovery/vectors/users"
+      }
+    },
+    {
+      "name": "4. Recommendations",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "http://127.0.0.1:8002/api/v1/discovery/vectors/recommendations?user_id=user-1&limit=5"
+      }
+    },
+    {
+      "name": "5. RAG Ask",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"question\": \"What books are about a wizard school?\", \"limit\": 5}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "http://127.0.0.1:8002/api/v1/discovery/rag/ask"
+      }
+    },
+    {
+      "name": "6. Kafka Events Status",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "http://127.0.0.1:8002/api/v1/discovery/events/status"
+      }
+    }
+  ]
+}
