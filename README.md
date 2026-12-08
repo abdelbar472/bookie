@@ -1,18 +1,100 @@
-# Bookiev2 — service communication map
+# Bookie
 
-Bookiev2 is split into three independently runnable services plus shared
-infrastructure. This README shows **who talks to whom, using which protocol**.
+**A social platform for book lovers** — review books, build shelves, follow readers, and get personalized recommendations powered by embeddings and RAG.
 
-- [`core`](core/README.md) — modular monolith (auth, user, follow, social), HTTP `:8000`
-- [`catalogue`](catalogue/README.md) — books/authors/series, HTTP `:8001`, gRPC `:50057`
-- [`discovery`](discovery/README.md) — vectors/search/RAG, HTTP `:8002`, gRPC `:50056`
-- Monitoring: Prometheus `:9090`, Grafana `:3000`, metrics exporter `:9115`
-- Shared contracts: [`proto/`](proto/)
+Bookie (Bookiev2) is a production-style backend built with FastAPI microservices / modular monolith patterns, event-driven updates via Kafka, vector search with Qdrant, and full observability (Prometheus + Grafana).
 
-Editable diagrams are also available as `Diagram.drawio`,
-`Services-and-Functions.drawio`, and `Services-and-Functions.svg`.
+---
 
-## Communication diagram
+## Features
+
+- **Auth & Profiles** — Register, login (JWT access + refresh), user profiles
+- **Social graph** — Follow / unfollow users, follower & following lists
+- **Social book activity** — Likes, ratings, reviews (with threaded replies), and personal shelves
+- **Rich catalogue** — Books, authors, and series ingested from Google Books, Open Library, Internet Archive, and Wikipedia (Arabic + English support)
+- **Semantic search & recommendations** — Multilingual embeddings (FastEmbed), user preference vectors, and nearest-neighbour recommendations
+- **RAG** — Ask questions over the book corpus (extractive or optional OpenAI-generated answers)
+- **Event-driven updates** — Catalogue changes and user interactions flow through Kafka so discovery stays eventually consistent without blocking the API
+- **Observability** — Health endpoints, metrics exporter, Prometheus, and a ready Grafana dashboard
+
+---
+
+## Architecture at a Glance
+
+Three independently runnable services + shared infrastructure:
+
+| Service | Role | HTTP | gRPC |
+|---------|------|------|------|
+| **[core](core/README.md)** | Auth, users, follow, social (likes / ratings / reviews / shelves) — modular monolith | `:8000` | — |
+| **[catalogue](catalogue/README.md)** | Books, authors, series — ingest from external APIs, MongoDB storage | `:8001` | `:50057` |
+| **[discovery](discovery/README.md)** | Embeddings, semantic search, recommendations, RAG | `:8002` | `:50056` |
+
+**Supporting infrastructure**
+
+- MongoDB — catalogue data
+- Qdrant — book & user vectors
+- Kafka (KRaft) — catalogue events + user interaction events
+- Prometheus + Grafana + metrics exporter — monitoring
+
+Shared contracts live in [`proto/`](proto/).
+
+Editable diagrams: `Diagram.drawio`, `Services-and-Functions.drawio`, `Services-and-Functions.svg`.
+
+---
+
+## Quick Start (Docker Compose)
+
+One command starts the full stack (9 containers):
+
+```bash
+docker compose up -d --build
+docker compose ps
+docker compose up -d --wait   # wait until healthy
+```
+
+| Service | URL |
+|---------|-----|
+| Core (auth / social) | http://127.0.0.1:8000/docs |
+| Catalogue | http://127.0.0.1:8001/docs |
+| Discovery | http://127.0.0.1:8002/docs |
+| Grafana | http://127.0.0.1:3000 (default `admin` / password from `.env`) |
+| Prometheus | http://127.0.0.1:9090 |
+| Metrics exporter | http://127.0.0.1:9115/metrics |
+
+Health checks are available at `/health` on every service.
+
+> **Tip:** If nothing responds, make sure Docker Desktop is running (`docker info`).
+
+### Run services locally (without full Docker)
+
+```bash
+# Start only the data stores
+docker compose up -d mongo qdrant kafka
+
+# Then in separate terminals (from repo root)
+python -m uvicorn core.main:app --reload --port 8000
+python -m uvicorn catalogue.main:app --reload --port 8001
+python -m uvicorn discovery.main:app --reload --port 8002
+```
+
+Set `EXTERNAL_SERVICES_ENABLED=false` and `KAFKA_ENABLED=false` in `core/.env` to run the core monolith fully standalone.
+
+---
+
+## Tech Stack
+
+- **API** — FastAPI, Pydantic, Uvicorn
+- **Auth** — JWT (access + refresh)
+- **Databases** — SQLite (core), MongoDB (catalogue)
+- **Search / ML** — Qdrant + FastEmbed (`paraphrase-multilingual-MiniLM-L12-v2`, 384-dim)
+- **Messaging** — Kafka (optional, graceful degradation)
+- **Inter-service** — gRPC (BookService, RecommendationService)
+- **Observability** — Prometheus, Grafana, custom metrics exporter
+- **External data** — Google Books, Open Library, Internet Archive, Wikipedia
+
+---
+
+## Communication Map
 
 ```mermaid
 flowchart LR
@@ -58,28 +140,27 @@ flowchart LR
     Grafana -->|"query"| Prom
 ```
 
-## Who communicates with whom
+### Who talks to whom
 
 | From | To | Protocol | Port | Purpose |
-| --- | --- | --- | --- | --- |
-| Client / Postman | `core` | HTTP | `8000` | Auth, users, follows, social features |
-| Client / Postman | `catalogue` | HTTP | `8001` | Book/author/series search and ingest |
-| Client / Postman | `discovery` | HTTP | `8002` | Embeddings, semantic search, recommendations, RAG |
-| `catalogue` | External APIs | HTTP | — | Fetch Google Books, OpenLibrary, Internet Archive, Wikipedia records |
-| `catalogue` | MongoDB | TCP | `27017` | Store normalised books, authors, series |
-| `catalogue` | Kafka | TCP | `9092` | Publish catalogue change events |
-| `core` | Kafka | TCP | `9092` | Publish `core.user.interaction` without blocking |
-| `discovery` | Kafka | TCP | `9092` | Consume catalogue and core interaction events |
-| `discovery` | `catalogue` | **gRPC** | `50057` | Fetch fresh book records for indexing |
-| `discovery` | MongoDB | TCP | `27017` | Fallback only, when gRPC is unavailable |
-| `discovery` | Qdrant | HTTP | `6333` | Upsert/query book and user vectors |
-| `discovery` | OpenAI | HTTPS | — | Optional generated RAG answers |
-| `core` | `catalogue` | **gRPC** | `50057` | Validate ISBN and fetch book metadata |
-| `metrics-exporter` | `core` / `catalogue` / `discovery` | HTTP | `8000`/`8001`/`8002` | Scrape health and event stats |
-| Prometheus | `metrics-exporter` | HTTP | `9115` | Store scraped metrics |
-| Grafana | Prometheus | HTTP | `9090` | Query and visualise metrics |
+|------|----|----------|------|---------|
+| Client | `core` | HTTP | 8000 | Auth, users, follows, social |
+| Client | `catalogue` | HTTP | 8001 | Book / author / series search & ingest |
+| Client | `discovery` | HTTP | 8002 | Embeddings, semantic search, recommendations, RAG |
+| `catalogue` | External APIs | HTTP | — | Fetch source records |
+| `catalogue` | MongoDB | TCP | 27017 | Persist books, authors, series |
+| `catalogue` / `core` | Kafka | TCP | 9092 | Publish events |
+| `discovery` | Kafka | TCP | 9092 | Consume & reindex |
+| `discovery` / `core` | `catalogue` | gRPC | 50057 | Fetch book records |
+| `discovery` | Qdrant | HTTP | 6333 | Vector upsert / query |
+| `discovery` | OpenAI | HTTPS | — | Optional generative RAG |
+| metrics-exporter | services | HTTP | 8000/8001/8002 | Health & stats |
+| Prometheus | metrics-exporter | HTTP | 9115 | Scrape |
+| Grafana | Prometheus | HTTP | 9090 | Dashboards |
 
-## Key flows
+---
+
+## Key Flows
 
 ### 1. New book enters the catalogue
 
@@ -123,8 +204,7 @@ sequenceDiagram
 
 ### 3. Social interaction updates recommendations
 
-User profiles are updated eventually: `core` publishes and returns immediately,
-while `discovery` rebuilds the Qdrant vector when it consumes the event.
+User profiles are updated **eventually**: `core` publishes and returns immediately; `discovery` rebuilds the user vector when it consumes the event.
 
 ```mermaid
 sequenceDiagram
@@ -146,100 +226,79 @@ sequenceDiagram
     Qdrant-->>Client: recommendations
 ```
 
-## Kafka topics
+---
+
+## Kafka Topics
 
 | Topic | Producer | Consumer | Effect |
-| --- | --- | --- | --- |
-| `catalogue.book.ingested` | `catalogue` | `discovery` | Re-embed that book |
-| `catalogue.author.upserted` | `catalogue` | `discovery` | Re-embed books by that author |
-| `catalogue.series.ingested` | `catalogue` | `discovery` | Re-embed the series' `book_ids` |
-| `core.user.interaction` | `core` | `discovery` | Rebuild the affected user's Qdrant vector |
+|-------|----------|----------|--------|
+| `catalogue.book.ingested` | catalogue | discovery | Re-embed that book |
+| `catalogue.author.upserted` | catalogue | discovery | Re-embed books by that author |
+| `catalogue.series.ingested` | catalogue | discovery | Re-embed the series' book_ids |
+| `core.user.interaction` | core | discovery | Rebuild the affected user's Qdrant vector |
 
-Kafka is optional. If the broker is down, all three services keep serving
-HTTP/gRPC; publishing becomes a no-op in `core` and discovery ignores events.
+Kafka is **optional**. If the broker is down, all three services continue serving HTTP/gRPC; publishing becomes a no-op and discovery simply ignores events.
 
-## gRPC contracts
+---
+
+## gRPC Contracts
 
 | Service | Port | RPCs |
-| --- | --- | --- |
-| `BookService` (`proto/book_v4.proto`) | `50057` | `GetBook`, `GetBooksByIds`, `GetBooksByAuthor`, `Health` |
-| `RecommendationService` (`proto/recommendation.proto`) | `50056` | `UpdateUserProfile`, `Recommend`, `AskRag`, `Health` |
+|---------|------|------|
+| `BookService` (`proto/book_v4.proto`) | 50057 | `GetBook`, `GetBooksByIds`, `GetBooksByAuthor`, `Health` |
+| `RecommendationService` (`proto/recommendation.proto`) | 50056 | `UpdateUserProfile`, `Recommend`, `AskRag`, `Health` |
 
-`RecommendationService` is still served for direct/external clients. `core` no
-longer calls `UpdateUserProfile`; social actions travel over Kafka instead.
+`core` no longer calls `UpdateUserProfile` directly — social actions travel over Kafka instead.
 
-Regenerate the stubs after changing a contract:
+Regenerate stubs after changing a contract:
 
-```powershell
-python -m grpc_tools.protoc -I. --python_out=. --grpc_python_out=. `
+```bash
+python -m grpc_tools.protoc -I. --python_out=. --grpc_python_out=. \
   proto/book_v4.proto proto/recommendation.proto
 ```
 
-## Run everything with Docker Compose
+---
 
-One command builds and starts all nine containers: MongoDB, Qdrant, Kafka,
-`core`, `catalogue`, `discovery`, the metrics exporter, Prometheus and Grafana:
+## Postman Collections
 
-```powershell
-docker compose up -d --build
-docker compose ps
-docker compose logs -f discovery
+Ready-to-import collections are in the repo root:
+
+- `Bookiev2-Monolith.postman_collection.json` — core (auth → user → follow → social)
+- `Bookiev2-Catalogue.postman_collection.json`
+- `Bookiev2-Discovery.postman_collection.json`
+- `Bookiev2-External-APIs.postman_collection.json` (+ SIMPLE variant)
+
+---
+
+## Monitoring
+
+Open [http://127.0.0.1:3000](http://127.0.0.1:3000) (Grafana). Default login is `admin` with the password from `GRAFANA_ADMIN_PASSWORD` in the root `.env` (defaults to `admin`).
+
+The **Bookiev2 Overview** dashboard is provisioned automatically and shows:
+
+- Service health & dependency status
+- Kafka producer / consumer state
+- Interaction publishing & event throughput
+
+---
+
+## Project Structure
+
+```
+bookie/
+├── core/                 # Modular monolith (auth, user, follow, social)
+├── catalogue/            # Books / authors / series + external ingest
+├── discovery/            # Vectors, search, recommendations, RAG
+├── monitoring/           # Prometheus + Grafana config
+├── proto/                # Shared gRPC contracts
+├── docker-compose.yml
+└── README.md
 ```
 
-| Service | Host HTTP | Host gRPC | In-container dependency addresses |
-| --- | --- | --- | --- |
-| `core` | `http://127.0.0.1:8000` | — | `catalogue:50057`, `kafka:9093` |
-| `catalogue` | `http://127.0.0.1:8001` | `127.0.0.1:50057` | `mongo:27017`, `kafka:9093` |
-| `discovery` | `http://127.0.0.1:8002` | `127.0.0.1:50056` | `mongo:27017`, `qdrant:6333`, `kafka:9093`, `catalogue:50057` |
-| `metrics-exporter` | `http://127.0.0.1:9115/metrics` | — | `core:8000`, `catalogue:8001`, `discovery:8002` |
-| Prometheus | `http://127.0.0.1:9090` | — | `metrics-exporter:9115` |
-| Grafana | `http://127.0.0.1:3000` | — | `prometheus:9090` |
+Each service has its own `README.md` with detailed run instructions, environment variables, and endpoint lists.
 
-All services are covered by Compose health checks. To verify the stack:
+---
 
-```powershell
-docker compose ps
-docker compose up -d --wait
-```
+## License
 
-If every URL is unreachable, Docker Desktop itself is probably stopped. Start
-Docker Desktop first, wait until `docker info` succeeds, then run
-`docker compose up -d --wait` again. Stopping Docker Desktop stops all nine
-containers.
-
-### Monitoring with Grafana
-
-Open <http://127.0.0.1:3000> and sign in as `admin` with the password from
-`GRAFANA_ADMIN_PASSWORD` in the root `.env` (default: `admin`). The
-**Bookiev2 Overview** dashboard is provisioned automatically from
-`monitoring/grafana/dashboards/`; it shows service health, dependency status,
-Kafka flags, interaction publishing, consumer state and event throughput.
-
-Change `GRAFANA_ADMIN_PASSWORD` before starting a fresh Compose stack to set a
-different password. For an existing stack, Grafana's persisted admin password
-must also be changed through the UI or API. The stdlib-only exporter at
-`http://127.0.0.1:9115/metrics` reads
-the existing `/health` and `/api/v1/discovery/events/status` endpoints, so no
-application code changes are needed. Prometheus stores its data in the
-`prometheus_data` volume and Grafana in `grafana_data`.
-
-Kafka exposes two listeners: host clients keep using `127.0.0.1:9092`, while
-containers use `kafka:9093`. API docs are at `/docs` and health checks at
-`/health` on each HTTP port.
-
-### Run without Docker
-
-```powershell
-docker compose up -d mongo qdrant kafka
-
-python -m uvicorn core.main:app --reload --port 8000
-python -m uvicorn catalogue.main:app --reload --port 8001
-python -m uvicorn discovery.main:app --reload --port 8002
-```
-
-From inside a service directory, use `python run.py --reload --port <port>`
-instead.
-
-`core` gateway flags live in `core/.env`. `EXTERNAL_SERVICES_ENABLED` controls
-the catalogue gRPC gateway; `KAFKA_ENABLED` controls interaction publishing.
-Set both to `false` to run the monolith completely standalone.
+This project is open source. See the repository for license details.
