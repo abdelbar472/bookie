@@ -1,0 +1,136 @@
+<mxfile host="Electron" pages="3">
+  <diagram name="Page-1" id="9aaP_XLxwZJQopsWLZoe">
+    <mxGraphModel dx="2438" dy="1533" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <object placeholders="1" c4Name="Catalog" c4Type="books+auther" c4Description="Description of software system." label="&lt;font style=&quot;font-size: 16px&quot;&gt;&lt;b&gt;%c4Name%&lt;/b&gt;&lt;/font&gt;&lt;div&gt;[%c4Type%]&lt;/div&gt;&lt;br&gt;&lt;div&gt;&lt;font style=&quot;font-size: 11px&quot;&gt;&lt;font color=&quot;#cccccc&quot;&gt;%c4Description%&lt;/font&gt;&lt;/div&gt;" id="HfQbO70u_QjkBtBtMKrq-1">
+          <mxCell parent="1" style="rounded=1;whiteSpace=wrap;html=1;labelBackgroundColor=none;fillColor=#1061B0;fontColor=#ffffff;align=center;arcSize=10;strokeColor=#0D5091;metaEdit=1;resizable=0;roundedPerimeter=1;points=[[0.25,0,0],[0.5,0,0],[0.75,0,0],[1,0.25,0],[1,0.5,0],[1,0.75,0],[0.75,1,0],[0.5,1,0],[0.25,1,0],[0,0.75,0],[0,0.5,0],[0,0.25,0]];" vertex="1">
+            <mxGeometry height="120" width="240" x="295" y="180" as="geometry" />
+          </mxCell>
+        </object>
+        <object placeholders="1" c4Name="core" c4Type="Auth + User + Follow + Social" c4Description="Description of software system." label="&lt;font style=&quot;font-size: 16px&quot;&gt;&lt;b&gt;%c4Name%&lt;/b&gt;&lt;/font&gt;&lt;div&gt;[%c4Type%]&lt;/div&gt;&lt;br&gt;&lt;div&gt;&lt;font style=&quot;font-size: 11px&quot;&gt;&lt;font color=&quot;#cccccc&quot;&gt;%c4Description%&lt;/font&gt;&lt;/div&gt;" id="HfQbO70u_QjkBtBtMKrq-2">
+          <mxCell parent="1" style="rounded=1;whiteSpace=wrap;html=1;labelBackgroundColor=none;fillColor=#1061B0;fontColor=#ffffff;align=center;arcSize=10;strokeColor=#0D5091;metaEdit=1;resizable=0;roundedPerimeter=1;points=[[0.25,0,0],[0.5,0,0],[0.75,0,0],[1,0.25,0],[1,0.5,0],[1,0.75,0],[0.75,1,0],[0.5,1,0],[0.25,1,0],[0,0.75,0],[0,0.5,0],[0,0.25,0]];" vertex="1">
+            <mxGeometry height="120" width="240" x="10" y="180" as="geometry" />
+          </mxCell>
+        </object>
+        <object placeholders="1" c4Name=" AI &amp; Recommendation Service" c4Type="RAG + Recommendation" c4Description="Description of software system." label="&lt;font style=&quot;font-size: 16px&quot;&gt;&lt;b&gt;%c4Name%&lt;/b&gt;&lt;/font&gt;&lt;div&gt;[%c4Type%]&lt;/div&gt;&lt;br&gt;&lt;div&gt;&lt;font style=&quot;font-size: 11px&quot;&gt;&lt;font color=&quot;#cccccc&quot;&gt;%c4Description%&lt;/font&gt;&lt;/div&gt;" id="HfQbO70u_QjkBtBtMKrq-3">
+          <mxCell parent="1" style="rounded=1;whiteSpace=wrap;html=1;labelBackgroundColor=none;fillColor=#1061B0;fontColor=#ffffff;align=center;arcSize=10;strokeColor=#0D5091;metaEdit=1;resizable=0;roundedPerimeter=1;points=[[0.25,0,0],[0.5,0,0],[0.75,0,0],[1,0.25,0],[1,0.5,0],[1,0.75,0],[0.75,1,0],[0.5,1,0],[0.25,1,0],[0,0.75,0],[0,0.5,0],[0,0.25,0]];" vertex="1">
+            <mxGeometry height="120" width="240" x="580" y="180" as="geometry" />
+          </mxCell>
+        </object>
+        <object placeholders="1" c4Name="Auth " c4Type="Container" c4Technology="" c4Description="Description of microservice type container role/responsibility." label="&lt;font style=&quot;font-size: 16px&quot;&gt;&lt;b&gt;%c4Name%&lt;/b&gt;&lt;/font&gt;&lt;div&gt;[%c4Type%:&amp;nbsp;%c4Technology%]&lt;/div&gt;&lt;br&gt;&lt;div&gt;&lt;font style=&quot;font-size: 11px&quot;&gt;&lt;font color=&quot;#E6E6E6&quot;&gt;%c4Description%&lt;/font&gt;&lt;/div&gt;" id="HfQbO70u_QjkBtBtMKrq-4">
+          <mxCell parent="1" style="shape=hexagon;size=50;perimeter=hexagonPerimeter2;whiteSpace=wrap;html=1;fixedSize=1;rounded=1;labelBackgroundColor=none;fillColor=#23A2D9;fontSize=12;fontColor=#ffffff;align=center;strokeColor=#0E7DAD;metaEdit=1;points=[[0.5,0,0],[1,0.25,0],[1,0.5,0],[1,0.75,0],[0.5,1,0],[0,0.75,0],[0,0.5,0],[0,0.25,0]];resizable=0;" vertex="1">
+            <mxGeometry height="170" width="200" x="40" y="370" as="geometry" />
+          </mxCell>
+        </object>
+        <object placeholders="1" c4Name="author" c4Type="Container" c4Technology="" c4Description="Description of microservice type container role/responsibility." label="&lt;font style=&quot;font-size: 16px&quot;&gt;&lt;b&gt;%c4Name%&lt;/b&gt;&lt;/font&gt;&lt;div&gt;[%c4Type%:&amp;nbsp;%c4Technology%]&lt;/div&gt;&lt;br&gt;&lt;div&gt;&lt;font style=&quot;font-size: 11px&quot;&gt;&lt;font color=&quot;#E6E6E6&quot;&gt;%c4Description%&lt;/font&gt;&lt;/div&gt;" id="HfQbO70u_QjkBtBtMKrq-5">
+          <mxCell parent="1" style="shape=hexagon;size=50;perimeter=hexagonPerimeter2;whiteSpace=wrap;html=1;fixedSize=1;rounded=1;labelBackgroundColor=none;fillColor=#23A2D9;fontSize=12;fontColor=#ffffff;align=center;strokeColor=#0E7DAD;metaEdit=1;points=[[0.5,0,0],[1,0.25,0],[1,0.5,0],[1,0.75,0],[0.5,1,0],[0,0.75,0],[0,0.5,0],[0,0.25,0]];resizable=0;" vertex="1">
+            <mxGeometry height="170" width="200" x="315" y="370" as="geometry" />
+          </mxCell>
+        </object>
+        <object placeholders="1" c4Name="social" c4Type="Container" c4Technology="" c4Description="Description of microservice type container role/responsibility." label="&lt;font style=&quot;font-size: 16px&quot;&gt;&lt;b&gt;%c4Name%&lt;/b&gt;&lt;/font&gt;&lt;div&gt;[%c4Type%:&amp;nbsp;%c4Technology%]&lt;/div&gt;&lt;br&gt;&lt;div&gt;&lt;font style=&quot;font-size: 11px&quot;&gt;&lt;font color=&quot;#E6E6E6&quot;&gt;%c4Description%&lt;/font&gt;&lt;/div&gt;" id="HfQbO70u_QjkBtBtMKrq-6">
+          <mxCell parent="1" style="shape=hexagon;size=50;perimeter=hexagonPerimeter2;whiteSpace=wrap;html=1;fixedSize=1;rounded=1;labelBackgroundColor=none;fillColor=#23A2D9;fontSize=12;fontColor=#ffffff;align=center;strokeColor=#0E7DAD;metaEdit=1;points=[[0.5,0,0],[1,0.25,0],[1,0.5,0],[1,0.75,0],[0.5,1,0],[0,0.75,0],[0,0.5,0],[0,0.25,0]];resizable=0;" vertex="1">
+            <mxGeometry height="170" width="200" x="1240" y="530" as="geometry" />
+          </mxCell>
+        </object>
+        <object placeholders="1" c4Name="follow" c4Type="Container" c4Technology="" c4Description="Description of microservice type container role/responsibility." label="&lt;font style=&quot;font-size: 16px&quot;&gt;&lt;b&gt;%c4Name%&lt;/b&gt;&lt;/font&gt;&lt;div&gt;[%c4Type%:&amp;nbsp;%c4Technology%]&lt;/div&gt;&lt;br&gt;&lt;div&gt;&lt;font style=&quot;font-size: 11px&quot;&gt;&lt;font color=&quot;#E6E6E6&quot;&gt;%c4Description%&lt;/font&gt;&lt;/div&gt;" id="HfQbO70u_QjkBtBtMKrq-7">
+          <mxCell parent="1" style="shape=hexagon;size=50;perimeter=hexagonPerimeter2;whiteSpace=wrap;html=1;fixedSize=1;rounded=1;labelBackgroundColor=none;fillColor=#23A2D9;fontSize=12;fontColor=#ffffff;align=center;strokeColor=#0E7DAD;metaEdit=1;points=[[0.5,0,0],[1,0.25,0],[1,0.5,0],[1,0.75,0],[0.5,1,0],[0,0.75,0],[0,0.5,0],[0,0.25,0]];resizable=0;" vertex="1">
+            <mxGeometry height="170" width="200" x="1020" y="530" as="geometry" />
+          </mxCell>
+        </object>
+        <object placeholders="1" c4Name="User " c4Type="Container" c4Technology="" c4Description="Description of microservice type container role/responsibility." label="&lt;font style=&quot;font-size: 16px&quot;&gt;&lt;b&gt;%c4Name%&lt;/b&gt;&lt;/font&gt;&lt;div&gt;[%c4Type%:&amp;nbsp;%c4Technology%]&lt;/div&gt;&lt;br&gt;&lt;div&gt;&lt;font style=&quot;font-size: 11px&quot;&gt;&lt;font color=&quot;#E6E6E6&quot;&gt;%c4Description%&lt;/font&gt;&lt;/div&gt;" id="HfQbO70u_QjkBtBtMKrq-8">
+          <mxCell parent="1" style="shape=hexagon;size=50;perimeter=hexagonPerimeter2;whiteSpace=wrap;html=1;fixedSize=1;rounded=1;labelBackgroundColor=none;fillColor=#23A2D9;fontSize=12;fontColor=#ffffff;align=center;strokeColor=#0E7DAD;metaEdit=1;points=[[0.5,0,0],[1,0.25,0],[1,0.5,0],[1,0.75,0],[0.5,1,0],[0,0.75,0],[0,0.5,0],[0,0.25,0]];resizable=0;" vertex="1">
+            <mxGeometry height="170" width="200" x="40" y="570" as="geometry" />
+          </mxCell>
+        </object>
+        <object placeholders="1" c4Name="book" c4Type="Container" c4Technology="" c4Description="Description of microservice type container role/responsibility." label="&lt;font style=&quot;font-size: 16px&quot;&gt;&lt;b&gt;%c4Name%&lt;/b&gt;&lt;/font&gt;&lt;div&gt;[%c4Type%:&amp;nbsp;%c4Technology%]&lt;/div&gt;&lt;br&gt;&lt;div&gt;&lt;font style=&quot;font-size: 11px&quot;&gt;&lt;font color=&quot;#E6E6E6&quot;&gt;%c4Description%&lt;/font&gt;&lt;/div&gt;" id="HfQbO70u_QjkBtBtMKrq-10">
+          <mxCell parent="1" style="shape=hexagon;size=50;perimeter=hexagonPerimeter2;whiteSpace=wrap;html=1;fixedSize=1;rounded=1;labelBackgroundColor=none;fillColor=#23A2D9;fontSize=12;fontColor=#ffffff;align=center;strokeColor=#0E7DAD;metaEdit=1;points=[[0.5,0,0],[1,0.25,0],[1,0.5,0],[1,0.75,0],[0.5,1,0],[0,0.75,0],[0,0.5,0],[0,0.25,0]];resizable=0;" vertex="1">
+            <mxGeometry height="170" width="200" x="315" y="570" as="geometry" />
+          </mxCell>
+        </object>
+        <object placeholders="1" c4Name="System name" c4Type="SystemScopeBoundary" c4Application="Software System" label="&lt;font style=&quot;font-size: 16px&quot;&gt;&lt;b&gt;&lt;div style=&quot;text-align: left&quot;&gt;%c4Name%&lt;/div&gt;&lt;/b&gt;&lt;/font&gt;&lt;div style=&quot;text-align: left&quot;&gt;[%c4Application%]&lt;/div&gt;" id="HfQbO70u_QjkBtBtMKrq-11">
+          <mxCell parent="1" style="rounded=1;fontSize=11;whiteSpace=wrap;html=1;dashed=1;arcSize=20;fillColor=none;strokeColor=#666666;fontColor=#333333;labelBackgroundColor=none;align=left;verticalAlign=bottom;labelBorderColor=none;spacingTop=0;spacing=10;dashPattern=8 4;metaEdit=1;rotatable=0;perimeter=rectanglePerimeter;noLabel=0;labelPadding=0;allowArrows=0;connectable=0;expand=0;recursiveResize=0;editable=1;pointerEvents=0;absoluteArcSize=1;points=[[0.25,0,0],[0.5,0,0],[0.75,0,0],[1,0.25,0],[1,0.5,0],[1,0.75,0],[0.75,1,0],[0.5,1,0],[0.25,1,0],[0,0.75,0],[0,0.5,0],[0,0.25,0]];" vertex="1">
+            <mxGeometry height="480" width="580" x="870" y="260" as="geometry" />
+          </mxCell>
+        </object>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="uPbi3PlHE_Jeb3Axh5lm" name="Page-2">
+    <mxGraphModel dx="471" dy="296" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="svc-functions-page" name="Services and Functions">
+    <mxGraphModel dx="1422" dy="762" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1600" pageHeight="1100" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="svc-title" value="&lt;b style=&#39;font-size:18px&#39;&gt;Bookiev2 — Services and Functions&lt;/b&gt;" style="text;html=1;align=left;verticalAlign=middle;fontColor=#222222;strokeColor=none;fillColor=none;fontSize=18;" vertex="1" parent="1">
+          <mxGeometry x="40" y="30" width="1260" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="svc-core" value="&lt;b style=&#39;font-size:15px&#39;&gt;core&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;font style=&#39;font-size:12px&#39;&gt;• Auth — register / login / JWT&lt;br&gt;• User — profiles&lt;br&gt;• Follow — follow / unfollow&lt;br&gt;• Social — posts / feed&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;fontColor=#ffffff;fillColor=#7D3C98;strokeColor=#62318A;" vertex="1" parent="1">
+          <mxGeometry x="40" y="110" width="300" height="180" as="geometry" />
+        </mxCell>
+        <mxCell id="svc-catalogue" value="&lt;b style=&#39;font-size:15px&#39;&gt;catalogue&lt;/b&gt;  (port 8001)&lt;br&gt;&lt;br&gt;&lt;font style=&#39;font-size:12px&#39;&gt;&lt;b&gt;Books&lt;/b&gt; — list · search · ingest · get&lt;br&gt;&lt;b&gt;Authors&lt;/b&gt; — list · search · resolve&lt;br&gt;&lt;b&gt;Series&lt;/b&gt; — list · search · ingest&lt;br&gt;&lt;b&gt;Cross search&lt;/b&gt; — GET /search&lt;br&gt;&lt;b&gt;gRPC BookService&lt;/b&gt; — :50057&lt;br&gt;&lt;br&gt;&lt;b&gt;Source tests&lt;/b&gt; — GET /sources/&lt;br&gt;google-books · openlibrary · internet-archive&lt;br&gt;wikipedia · resolve-author · all&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;fontColor=#ffffff;fillColor=#1061B0;strokeColor=#0D5091;" vertex="1" parent="1">
+          <mxGeometry x="380" y="110" width="420" height="300" as="geometry" />
+        </mxCell>
+        <mxCell id="svc-discovery" value="&lt;b style=&#39;font-size:15px&#39;&gt;discovery&lt;/b&gt;  (port 8002)&lt;br&gt;&lt;br&gt;&lt;font style=&#39;font-size:12px&#39;&gt;&lt;b&gt;Embeddings&lt;/b&gt; — POST /vectors/books/reindex&lt;br&gt;&lt;b&gt;Semantic search&lt;/b&gt; — GET /vectors/books/search?q=…&lt;br&gt;&lt;b&gt;User vector&lt;/b&gt; — POST /vectors/users&lt;br&gt;&lt;b&gt;Recommendations&lt;/b&gt; — GET /vectors/recommendations?user_id=…&lt;br&gt;&lt;b&gt;RAG&lt;/b&gt; — POST /rag/ask&lt;br&gt;&lt;b&gt;Events&lt;/b&gt; — GET /events/status&lt;br&gt;&lt;b&gt;gRPC RecommendationService&lt;/b&gt; — :50056&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=8;fontColor=#ffffff;fillColor=#00897B;strokeColor=#00695C;" vertex="1" parent="1">
+          <mxGeometry x="840" y="110" width="460" height="300" as="geometry" />
+        </mxCell>
+        <mxCell id="svc-external" value="&lt;b style=&#39;font-size:14px&#39;&gt;External APIs&lt;/b&gt;&lt;br&gt;&lt;font style=&#39;font-size:11px&#39;&gt;Google Books (GOOGLE_BOOKS_API_KEY)&lt;br&gt;OpenLibrary · Internet Archive · Wikipedia (ar/en)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=left;verticalAlign=middle;spacingLeft=10;spacingRight=10;fontColor=#ffffff;fillColor=#6D4C41;strokeColor=#4E342E;" vertex="1" parent="1">
+          <mxGeometry x="40" y="470" width="300" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="svc-kafka" value="&lt;b style=&#39;font-size:14px&#39;&gt;Kafka&lt;/b&gt;  :9092 (KRaft)&lt;br&gt;&lt;font style=&#39;font-size:11px&#39;&gt;catalogue.book.ingested&lt;br&gt;catalogue.author.upserted&lt;br&gt;catalogue.series.ingested&lt;br&gt;core.user.interaction&lt;br&gt;producers: catalogue · core&lt;br&gt;group: discovery-indexer&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=left;verticalAlign=middle;spacingLeft=10;spacingRight=10;fontColor=#3E2723;fillColor=#F9A825;strokeColor=#C77F00;" vertex="1" parent="1">
+          <mxGeometry x="380" y="470" width="420" height="170" as="geometry" />
+        </mxCell>
+        <mxCell id="svc-qdrant" value="&lt;b style=&#39;font-size:14px&#39;&gt;Qdrant&lt;/b&gt;  :6333&lt;br&gt;&lt;font style=&#39;font-size:11px&#39;&gt;catalogue_books · catalogue_users&lt;br&gt;384-dim multilingual embeddings (FastEmbed)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=left;verticalAlign=middle;spacingLeft=10;spacingRight=10;fontColor=#ffffff;fillColor=#C62828;strokeColor=#8E0000;" vertex="1" parent="1">
+          <mxGeometry x="840" y="470" width="460" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="svc-mongo" value="&lt;b style=&#39;font-size:14px&#39;&gt;MongoDB&lt;/b&gt;  :27017&lt;br&gt;&lt;font style=&#39;font-size:11px&#39;&gt;db: bookiev2_catalogue&lt;br&gt;collections: books · authors · series&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=left;verticalAlign=middle;spacingLeft=10;spacingRight=10;fontColor=#ffffff;fillColor=#2E7D32;strokeColor=#1B5E20;" vertex="1" parent="1">
+          <mxGeometry x="380" y="680" width="420" height="140" as="geometry" />
+        </mxCell>
+        <mxCell id="svc-openai" value="&lt;b style=&#39;font-size:13px&#39;&gt;OpenAI (optional)&lt;/b&gt;&lt;br&gt;&lt;font style=&#39;font-size:11px&#39;&gt;RAG_ANSWER_MODE=auto + OPENAI_API_KEY; otherwise extractive context&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=left;verticalAlign=middle;spacingLeft=10;spacingRight=10;fontColor=#ffffff;fillColor=#6A1B9A;strokeColor=#4A148C;" vertex="1" parent="1">
+          <mxGeometry x="840" y="660" width="460" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="svc-note" value="&lt;b&gt;gRPC:&lt;/b&gt; BookService (:50057) and RecommendationService (:50056) remain available for direct clients. core publishes core.user.interaction to Kafka; discovery updates Qdrant user vectors asynchronously. Kafka indexing resolves books over gRPC first." style="text;html=1;align=left;verticalAlign=middle;strokeColor=none;fillColor=none;fontColor=#777777;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="40" y="680" width="300" height="180" as="geometry" />
+        </mxCell>
+        <mxCell id="svc-e1" value="fetch" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;endArrow=block;endFill=1;fontSize=10;fontColor=#333333;strokeColor=#666666;" edge="1" parent="1" source="svc-catalogue" target="svc-external">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="svc-e2" value="produce: catalogue events" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;endArrow=block;endFill=1;fontSize=10;fontColor=#333333;strokeColor=#F9A825;" edge="1" parent="1" source="svc-catalogue" target="svc-kafka">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="svc-e3" value="consume → reindex / user vectors" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;endArrow=block;endFill=1;fontSize=10;fontColor=#333333;strokeColor=#F9A825;" edge="1" parent="1" source="svc-kafka" target="svc-discovery">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="svc-e4" value="store" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;endArrow=block;endFill=1;fontSize=10;fontColor=#333333;strokeColor=#666666;" edge="1" parent="1" source="svc-catalogue" target="svc-mongo">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="svc-e5" value="read books" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;endArrow=block;endFill=1;fontSize=10;fontColor=#333333;strokeColor=#666666;" edge="1" parent="1" source="svc-discovery" target="svc-mongo">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="svc-e6" value="upsert / query vectors" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;endArrow=block;endFill=1;fontSize=10;fontColor=#333333;strokeColor=#666666;" edge="1" parent="1" source="svc-discovery" target="svc-qdrant">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="svc-e7" value="optional" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;endArrow=block;endFill=1;fontSize=10;fontColor=#333333;strokeColor=#666666;" edge="1" parent="1" source="svc-discovery" target="svc-openai">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="svc-e8" value="gRPC GetBook" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;endArrow=block;endFill=1;fontSize=10;fontColor=#333333;strokeColor=#7D3C98;" edge="1" parent="1" source="svc-core" target="svc-catalogue">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="svc-e9" value="publish: user.interaction" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;dashed=1;strokeWidth=2;endArrow=block;endFill=1;fontSize=10;fontColor=#333333;strokeColor=#F9A825;" edge="1" parent="1" source="svc-core" target="svc-kafka">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="svc-e10" value="gRPC GetBooksBy*" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;endArrow=block;endFill=1;fontSize=10;fontColor=#333333;strokeColor=#1061B0;" edge="1" parent="1" source="svc-discovery" target="svc-catalogue">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

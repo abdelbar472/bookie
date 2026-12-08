@@ -1,0 +1,424 @@
+"""Qdrant embeddings for books/users, semantic search, recommendations and RAG.
+
+Embeddings are generated locally with FastEmbed using a multilingual model, so
+Arabic and English catalogue text work without an external embedding API key.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import uuid
+from typing import Any, Iterable
+
+import httpx
+from fastapi import HTTPException
+from fastembed import TextEmbedding
+from qdrant_client import AsyncQdrantClient
+from qdrant_client.http import models
+
+from .config import settings
+
+logger = logging.getLogger(__name__)
+
+_client: AsyncQdrantClient | None = None
+_embedder: TextEmbedding | None = None
+
+
+def get_qdrant_client() -> AsyncQdrantClient:
+    global _client
+    if _client is None:
+        _client = AsyncQdrantClient(
+            url=settings.QDRANT_URL,
+            api_key=settings.QDRANT_API_KEY or None,
+            timeout=30,
+        )
+    return _client
+
+
+def get_embedder() -> TextEmbedding:
+    global _embedder
+    if _embedder is None:
+        logger.info("Loading embedding model: %s", settings.EMBEDDING_MODEL)
+        _embedder = TextEmbedding(model_name=settings.EMBEDDING_MODEL)
+    return _embedder
+
+
+async def close_qdrant() -> None:
+    global _client
+    if _client is not None:
+        await _client.close()
+        _client = None
+
+
+async def ping_qdrant() -> bool:
+    try:
+        await get_qdrant_client().get_collections()
+        return True
+    except Exception as exc:
+        logger.warning("Qdrant ping failed: %s", exc)
+        return False
+
+
+async def require_qdrant() -> AsyncQdrantClient:
+    if not await ping_qdrant():
+        raise HTTPException(
+            status_code=503,
+            detail="Qdrant is unavailable. Start it with: docker compose up -d qdrant",
+        )
+    return get_qdrant_client()
+
+
+async def ensure_collections() -> None:
+    client = get_qdrant_client()
+    vector_config = models.VectorParams(
+        size=settings.EMBEDDING_DIM,
+        distance=models.Distance.COSINE,
+    )
+    for name in (settings.QDRANT_BOOKS_COLLECTION, settings.QDRANT_USERS_COLLECTION):
+        if not await client.collection_exists(name):
+            await client.create_collection(
+                collection_name=name,
+                vectors_config=vector_config,
+            )
+            logger.info("Created Qdrant collection: %s", name)
+
+
+def point_id(prefix: str, key: str) -> str:
+    """Qdrant point ids must be integers or UUIDs; derive a stable UUID."""
+    return str(uuid.uuid5(uuid.NAMESPACE_DNS, f"bookiev2:{prefix}:{key}"))
+
+
+async def embed_texts(texts: list[str]) -> list[list[float]]:
+    """Embed texts off the event loop."""
+    if not texts:
+        return []
+    def _run() -> list[list[float]]:
+        # Loading the model can download weights; keep it off the event loop.
+        embedder = get_embedder()
+        return [
+            vector.tolist()
+            for vector in embedder.embed(
+                texts,
+                batch_size=settings.EMBEDDING_BATCH_SIZE,
+            )
+        ]
+
+    vectors = await asyncio.to_thread(_run)
+    if vectors and len(vectors[0]) != settings.EMBEDDING_DIM:
+        logger.warning(
+            "Embedding dimension mismatch: model=%s config=%s",
+            len(vectors[0]),
+            settings.EMBEDDING_DIM,
+        )
+    return vectors
+
+
+def text_for_book(doc: dict[str, Any]) -> str:
+    """Text used for a book embedding."""
+    series = doc.get("series") or {}
+    parts = [
+        str(doc.get("title") or ""),
+        " ".join(str(author) for author in doc.get("authors") or []),
+        str(series.get("name") or ""),
+        str(doc.get("description") or ""),
+        " ".join(str(subject) for subject in doc.get("subjects") or []),
+    ]
+    return " | ".join(part.strip() for part in parts if part and part.strip())
+
+
+def _chunks(items: list[Any], size: int) -> Iterable[list[Any]]:
+    for start in range(0, len(items), size):
+        yield items[start : start + size]
+
+
+def _index_stats(indexed: int) -> dict[str, Any]:
+    return {
+        "books_indexed": indexed,
+        "collections": [
+            settings.QDRANT_BOOKS_COLLECTION,
+            settings.QDRANT_USERS_COLLECTION,
+        ],
+        "model": settings.EMBEDDING_MODEL,
+        "dimensions": settings.EMBEDDING_DIM,
+    }
+
+
+async def upsert_book_docs(docs: list[dict[str, Any]]) -> dict[str, Any]:
+    """Embed already-fetched book documents and upsert them into Qdrant.
+
+    Callers can supply documents from MongoDB or from catalogue over gRPC.
+    """
+    await ensure_collections()
+    if not docs:
+        return _index_stats(0)
+
+    client = get_qdrant_client()
+    indexed = 0
+    for chunk in _chunks(docs, max(1, settings.EMBEDDING_BATCH_SIZE)):
+        texts = [text_for_book(doc) for doc in chunk]
+        vectors = await embed_texts(texts)
+        points = []
+        for doc, vector in zip(chunk, vectors):
+            book_id = str(doc.get("_id") or doc.get("id") or "")
+            if not book_id:
+                continue
+            points.append(
+                models.PointStruct(
+                    id=point_id("book", book_id),
+                    vector=vector,
+                    payload={
+                        "book_id": book_id,
+                        "title": doc.get("title"),
+                        "authors": doc.get("authors") or [],
+                        "description": doc.get("description"),
+                        "language": doc.get("language"),
+                        "series": doc.get("series"),
+                        "cover_url": doc.get("cover_url"),
+                        "url": doc.get("url"),
+                        "subjects": doc.get("subjects") or [],
+                    },
+                )
+            )
+        if points:
+            await client.upsert(
+                collection_name=settings.QDRANT_BOOKS_COLLECTION,
+                points=points,
+                wait=True,
+            )
+            indexed += len(points)
+
+    return _index_stats(indexed)
+
+
+async def reindex_books(
+    db: Any,
+    limit: int,
+    book_ids: list[str] | None = None,
+) -> dict[str, Any]:
+    """Embed MongoDB books (optionally only ``book_ids``) and upsert into Qdrant."""
+    query: dict[str, Any] = {}
+    if book_ids:
+        ids = [str(book_id) for book_id in book_ids]
+        query = {"_id": {"$in": ids}}
+        limit = max(limit, len(ids))
+    docs = await db.books.find(query).to_list(length=limit)
+    return await upsert_book_docs(docs)
+
+
+def _search_result(point: Any) -> dict[str, Any]:
+    payload = dict(point.payload or {})
+    return {
+        "book_id": payload.get("book_id"),
+        "score": round(float(point.score), 6),
+        "title": payload.get("title"),
+        "authors": payload.get("authors") or [],
+        "description": payload.get("description"),
+        "language": payload.get("language"),
+        "series": payload.get("series"),
+        "cover_url": payload.get("cover_url"),
+        "url": payload.get("url"),
+    }
+
+
+async def search_books_semantic(
+    query: str,
+    limit: int = 5,
+    language: str | None = None,
+) -> list[dict[str, Any]]:
+    await ensure_collections()
+    vector = (await embed_texts([query]))[0]
+    query_filter = None
+    if language:
+        query_filter = models.Filter(
+            must=[
+                models.FieldCondition(
+                    key="language",
+                    match=models.MatchValue(value=language),
+                )
+            ]
+        )
+    response = await get_qdrant_client().query_points(
+        collection_name=settings.QDRANT_BOOKS_COLLECTION,
+        query=vector,
+        limit=limit,
+        query_filter=query_filter,
+        with_payload=True,
+    )
+    return [_search_result(point) for point in response.points]
+
+
+async def upsert_user_vector(
+    db: Any,
+    user_id: str,
+    liked_book_ids: list[str],
+    profile_text: str = "",
+) -> dict[str, Any]:
+    """Embed one user from liked books plus optional free-text profile."""
+    await ensure_collections()
+    liked = [str(book_id).strip() for book_id in liked_book_ids if str(book_id).strip()]
+    docs = (
+        await db.books.find({"_id": {"$in": liked}}).to_list(length=max(1, len(liked)))
+        if liked
+        else []
+    )
+    parts = [profile_text.strip(), *(text_for_book(doc) for doc in docs)]
+    text = " | ".join(part for part in parts if part)
+    if not text:
+        raise HTTPException(
+            status_code=400,
+            detail="Provide profile_text or at least one known liked_book_ids value.",
+        )
+
+    vector = (await embed_texts([text]))[0]
+    await get_qdrant_client().upsert(
+        collection_name=settings.QDRANT_USERS_COLLECTION,
+        points=[
+            models.PointStruct(
+                id=point_id("user", user_id),
+                vector=vector,
+                payload={
+                    "user_id": user_id,
+                    "liked_book_ids": liked,
+                    "source_count": len(docs),
+                    "profile_text": profile_text,
+                },
+            )
+        ],
+        wait=True,
+    )
+    return {"user_id": user_id, "books_used": len(docs), "indexed": True}
+
+
+async def recommend_books(user_id: str, limit: int = 5) -> list[dict[str, Any]]:
+    """Find books close to a stored user vector, excluding already-liked books."""
+    await ensure_collections()
+    client = get_qdrant_client()
+    user_records = await client.retrieve(
+        collection_name=settings.QDRANT_USERS_COLLECTION,
+        ids=[point_id("user", user_id)],
+        with_payload=True,
+        with_vectors=True,
+    )
+    if not user_records:
+        raise HTTPException(status_code=404, detail=f"User vector not found: {user_id}")
+
+    record = user_records[0]
+    vector = record.vector
+    if isinstance(vector, dict):
+        vector = next(iter(vector.values()))
+    vector = list(vector)
+
+    liked = (record.payload or {}).get("liked_book_ids") or []
+    query_filter = None
+    if liked:
+        query_filter = models.Filter(
+            must_not=[
+                models.FieldCondition(
+                    key="book_id",
+                    match=models.MatchValue(value=str(book_id)),
+                )
+                for book_id in liked
+            ]
+        )
+
+    response = await client.query_points(
+        collection_name=settings.QDRANT_BOOKS_COLLECTION,
+        query=vector,
+        limit=limit,
+        query_filter=query_filter,
+        with_payload=True,
+    )
+    return [_search_result(point) for point in response.points]
+
+
+async def answer_rag(question: str, limit: int = 5) -> dict[str, Any]:
+    """Retrieve book context, then answer with OpenAI or extractive mode."""
+    contexts = await search_books_semantic(question, limit)
+    mode = settings.RAG_ANSWER_MODE.lower()
+
+    if mode not in ("auto", "openai", "extractive"):
+        raise HTTPException(status_code=500, detail=f"Unknown RAG_ANSWER_MODE: {mode}")
+
+    use_openai = mode == "openai" or (mode == "auto" and bool(settings.OPENAI_API_KEY))
+    if not contexts:
+        return {
+            "question": question,
+            "answer": "No relevant catalogue context was found.",
+            "mode": "extractive" if not use_openai else "openai",
+            "contexts": [],
+        }
+
+    if use_openai:
+        if not settings.OPENAI_API_KEY:
+            raise HTTPException(
+                status_code=400,
+                detail="RAG_ANSWER_MODE=openai requires OPENAI_API_KEY.",
+            )
+        context_text = "\n\n".join(
+            f"[{index}] {item['title'] or 'Untitled'} — {item.get('description') or ''}"
+            for index, item in enumerate(contexts, start=1)
+        )
+        payload = {
+            "model": settings.OPENAI_MODEL,
+            "temperature": 0,
+            "messages": [
+                {
+                    "role": "system",
+                    "content": (
+                        "Answer using only the numbered catalogue context below. "
+                        "If the answer is not present, say you do not know. "
+                        "Cite context numbers when useful."
+                    ),
+                },
+                {
+                    "role": "user",
+                    "content": f"Context:\n{context_text}\n\nQuestion: {question}",
+                },
+            ],
+        }
+        async with httpx.AsyncClient(timeout=60) as http:
+            response = await http.post(
+                "https://api.openai.com/v1/chat/completions",
+                headers={"Authorization": f"Bearer {settings.OPENAI_API_KEY}"},
+                json=payload,
+            )
+        if response.status_code != 200:
+            raise HTTPException(
+                status_code=502,
+                detail=f"OpenAI returned HTTP {response.status_code}: {response.text[:300]}",
+            )
+        answer = response.json()["choices"][0]["message"]["content"]
+        mode_used = "openai"
+    else:
+        lines = [
+            f"[{index}] {item['title'] or 'Untitled'}: "
+            f"{(item.get('description') or 'No description available.')[:400]}"
+            for index, item in enumerate(contexts, start=1)
+        ]
+        answer = "Retrieved catalogue context:\n" + "\n".join(lines)
+        mode_used = "extractive"
+
+    return {
+        "question": question,
+        "answer": answer,
+        "mode": mode_used,
+        "contexts": contexts,
+    }
+
+
+__all__ = [
+    "answer_rag",
+    "close_qdrant",
+    "embed_texts",
+    "ensure_collections",
+    "get_qdrant_client",
+    "ping_qdrant",
+    "recommend_books",
+    "reindex_books",
+    "require_qdrant",
+    "search_books_semantic",
+    "text_for_book",
+    "upsert_book_docs",
+    "upsert_user_vector",
+]

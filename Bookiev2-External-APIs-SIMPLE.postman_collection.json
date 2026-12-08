@@ -1,0 +1,38 @@
+{
+  "info": {
+    "name": "Bookiev2 External APIs SIMPLE",
+    "description": "Minimal collection: seven ready-to-run GET requests.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_postman_id": "297fb074-6ea2-53a8-8801-ade004c236d8"
+  },
+  "item": [
+    {
+      "name": "Google Books",
+      "request": "http://127.0.0.1:8001/api/v1/catalogue/sources/google-books?q=Harry%20Potter&limit=3"
+    },
+    {
+      "name": "OpenLibrary",
+      "request": "http://127.0.0.1:8001/api/v1/catalogue/sources/openlibrary?q=Harry%20Potter&limit=3"
+    },
+    {
+      "name": "Internet Archive",
+      "request": "http://127.0.0.1:8001/api/v1/catalogue/sources/internet-archive?q=Harry%20Potter&limit=3"
+    },
+    {
+      "name": "Wikipedia Arabic",
+      "request": "http://127.0.0.1:8001/api/v1/catalogue/sources/wikipedia?q=%D8%A7%D9%84%D8%AE%D9%8A%D9%85%D9%8A%D8%A7%D8%A1&limit=3"
+    },
+    {
+      "name": "Wikipedia English",
+      "request": "http://127.0.0.1:8001/api/v1/catalogue/sources/wikipedia?q=Harry%20Potter&limit=3"
+    },
+    {
+      "name": "Resolve Author",
+      "request": "http://127.0.0.1:8001/api/v1/catalogue/sources/resolve-author?name=%D9%86%D8%AC%D9%8A%D8%A8%20%D9%85%D8%AD%D9%81%D9%88%D8%B8"
+    },
+    {
+      "name": "All Sources",
+      "request": "http://127.0.0.1:8001/api/v1/catalogue/sources/all?q=Harry%20Potter&limit=3"
+    }
+  ]
+}

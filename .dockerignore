@@ -1,0 +1,11 @@
+.env
+**/.env
+**/__pycache__
+**/*.py[cod]
+.git
+.pytest_cache
+*.postman_collection.json
+*.drawio
+*.svg
+core/data/*.db
+core/data/*.db-*

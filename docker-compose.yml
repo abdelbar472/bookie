@@ -1,0 +1,277 @@
+services:
+  mongo:
+    image: mongo:7
+    container_name: bookiev2-mongo
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_DATABASE: bookiev2_catalogue
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "quit(db.adminCommand('ping').ok ? 0 : 1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - bookiev2
+
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: bookiev2-qdrant
+    restart: unless-stopped
+    ports:
+      - "6333:6333"
+      - "6334:6334"
+    volumes:
+      - qdrant_storage:/qdrant/storage
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/127.0.0.1/6333'"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    networks:
+      - bookiev2
+
+  kafka:
+    image: apache/kafka:3.8.0
+    container_name: bookiev2-kafka
+    restart: unless-stopped
+    # Host clients keep using 127.0.0.1:9092 (EXTERNAL).
+    # Containers use kafka:9093 (INTERNAL).
+    ports:
+      - "9092:9092"
+      - "9093:9093"
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9094
+      KAFKA_LISTENERS: INTERNAL://0.0.0.0:9093,EXTERNAL://0.0.0.0:9092,CONTROLLER://0.0.0.0:9094
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9093,EXTERNAL://127.0.0.1:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+    networks:
+      - bookiev2
+
+  catalogue:
+    build:
+      context: .
+      dockerfile: catalogue/Dockerfile
+    container_name: bookiev2-catalogue
+    restart: unless-stopped
+    ports:
+      - "8001:8001"
+      - "50057:50057"
+    env_file:
+      - .env
+      - catalogue/.env
+    environment:
+      HTTP_HOST: 0.0.0.0
+      HTTP_PORT: "8001"
+      MONGODB_URL: mongodb://mongo:27017
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9093
+      GRPC_ENABLED: "true"
+      GRPC_HOST: 0.0.0.0
+      GRPC_PORT: "50057"
+    depends_on:
+      mongo:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=3).read()"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks:
+      - bookiev2
+
+  discovery:
+    build:
+      context: .
+      dockerfile: discovery/Dockerfile
+    container_name: bookiev2-discovery
+    restart: unless-stopped
+    ports:
+      - "8002:8002"
+      - "50056:50056"
+    env_file:
+      - .env
+      - discovery/.env
+    environment:
+      HTTP_HOST: 0.0.0.0
+      HTTP_PORT: "8002"
+      MONGODB_URL: mongodb://mongo:27017
+      QDRANT_URL: http://qdrant:6333
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9093
+      USER_INTERACTION_TOPIC: core.user.interaction
+      HF_HUB_DISABLE_XET: "1"
+      FASTEMBED_CACHE_PATH: /app/.cache/fastembed
+      CATALOGUE_GRPC_HOST: catalogue
+      CATALOGUE_GRPC_PORT: "50057"
+      GRPC_ENABLED: "true"
+      GRPC_HOST: 0.0.0.0
+      GRPC_PORT: "50056"
+    volumes:
+      - fastembed_cache:/app/.cache
+    depends_on:
+      mongo:
+        condition: service_healthy
+      qdrant:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      catalogue:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/health', timeout=3).read()"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 90s
+    networks:
+      - bookiev2
+
+  core:
+    build:
+      context: .
+      dockerfile: core/Dockerfile
+    container_name: bookiev2-core
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+      - core/.env
+    environment:
+      HTTP_HOST: 0.0.0.0
+      HTTP_PORT: "8000"
+      EXTERNAL_SERVICES_ENABLED: "true"
+      BOOK_GRPC_HOST: catalogue
+      BOOK_GRPC_PORT: "50057"
+      KAFKA_ENABLED: "true"
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9093
+      USER_INTERACTION_TOPIC: core.user.interaction
+      DATABASE_URL: sqlite+aiosqlite:////app/core/data/bookiev2.db
+    volumes:
+      - core_data:/app/core/data
+    depends_on:
+      kafka:
+        condition: service_healthy
+      catalogue:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).read()"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks:
+      - bookiev2
+
+  metrics-exporter:
+    build:
+      context: .
+      dockerfile: monitoring/Dockerfile
+    container_name: bookiev2-metrics-exporter
+    restart: unless-stopped
+    ports:
+      - "9115:9115"
+    depends_on:
+      core:
+        condition: service_healthy
+      catalogue:
+        condition: service_healthy
+      discovery:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9115/health', timeout=3).read()"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - bookiev2
+
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    container_name: bookiev2-prometheus
+    restart: unless-stopped
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --web.enable-lifecycle
+    depends_on:
+      metrics-exporter:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:9090/-/ready || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - bookiev2
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    container_name: bookiev2-grafana
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: secret123
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      prometheus:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:3000/api/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks:
+      - bookiev2
+
+volumes:
+  mongo_data:
+  qdrant_storage:
+  kafka_data:
+  core_data:
+  fastembed_cache:
+  prometheus_data:
+  grafana_data:
+
+networks:
+  bookiev2:
+    driver: bridge

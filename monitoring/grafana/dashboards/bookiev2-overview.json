@@ -1,0 +1,224 @@
+{
+  "uid": "bookiev2-overview",
+  "title": "Bookiev2 Overview",
+  "tags": ["bookiev2", "kafka"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "editable": true,
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Service health",
+      "type": "stat",
+      "datasource": {"type": "prometheus", "uid": "bookiev2-prometheus"},
+      "gridPos": {"h": 6, "w": 8, "x": 0, "y": 0},
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "mappings": [
+            {"type": "value", "options": {"0": {"text": "Down", "color": "red"}, "1": {"text": "Healthy", "color": "green"}}}
+          ],
+          "thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": null}, {"color": "green", "value": 1}]}
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false},
+        "textMode": "auto"
+      },
+      "targets": [{"refId": "A", "expr": "bookiev2_health_status", "legendFormat": "{{service}}"}]
+    },
+    {
+      "id": 2,
+      "title": "Endpoints reachable",
+      "type": "stat",
+      "datasource": {"type": "prometheus", "uid": "bookiev2-prometheus"},
+      "gridPos": {"h": 6, "w": 8, "x": 8, "y": 0},
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "mappings": [
+            {"type": "value", "options": {"0": {"text": "No", "color": "red"}, "1": {"text": "Yes", "color": "green"}}}
+          ],
+          "thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": null}, {"color": "green", "value": 1}]}
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false},
+        "textMode": "auto"
+      },
+      "targets": [{"refId": "A", "expr": "bookiev2_http_up", "legendFormat": "{{target}}"}]
+    },
+    {
+      "id": 3,
+      "title": "Kafka enabled",
+      "type": "stat",
+      "datasource": {"type": "prometheus", "uid": "bookiev2-prometheus"},
+      "gridPos": {"h": 6, "w": 8, "x": 16, "y": 0},
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "mappings": [
+            {"type": "value", "options": {"0": {"text": "Off", "color": "orange"}, "1": {"text": "On", "color": "green"}}}
+          ],
+          "thresholds": {"mode": "absolute", "steps": [{"color": "orange", "value": null}, {"color": "green", "value": 1}]}
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false},
+        "textMode": "auto"
+      },
+      "targets": [{"refId": "A", "expr": "bookiev2_kafka_enabled", "legendFormat": "{{service}}"}]
+    },
+    {
+      "id": 4,
+      "title": "Interactions published",
+      "type": "stat",
+      "datasource": {"type": "prometheus", "uid": "bookiev2-prometheus"},
+      "gridPos": {"h": 6, "w": 6, "x": 0, "y": 6},
+      "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []},
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false},
+        "textMode": "auto"
+      },
+      "targets": [{"refId": "A", "expr": "bookiev2_interactions_published", "legendFormat": "core"}]
+    },
+    {
+      "id": 5,
+      "title": "Discovery consumer",
+      "type": "stat",
+      "datasource": {"type": "prometheus", "uid": "bookiev2-prometheus"},
+      "gridPos": {"h": 6, "w": 6, "x": 6, "y": 6},
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "mappings": [
+            {"type": "value", "options": {"0": {"text": "Stopped", "color": "red"}, "1": {"text": "Running", "color": "green"}}}
+          ],
+          "thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": null}, {"color": "green", "value": 1}]}
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false},
+        "textMode": "auto"
+      },
+      "targets": [{"refId": "A", "expr": "bookiev2_kafka_consumer_running", "legendFormat": "discovery"}]
+    },
+    {
+      "id": 6,
+      "title": "Event errors",
+      "type": "stat",
+      "datasource": {"type": "prometheus", "uid": "bookiev2-prometheus"},
+      "gridPos": {"h": 6, "w": 6, "x": 12, "y": 6},
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": 1}]}
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false},
+        "textMode": "auto"
+      },
+      "targets": [{"refId": "A", "expr": "bookiev2_events_errors", "legendFormat": "discovery"}]
+    },
+    {
+      "id": 7,
+      "title": "Dependencies ready",
+      "type": "stat",
+      "datasource": {"type": "prometheus", "uid": "bookiev2-prometheus"},
+      "gridPos": {"h": 6, "w": 6, "x": 18, "y": 6},
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "mappings": [
+            {"type": "value", "options": {"0": {"text": "No", "color": "red"}, "1": {"text": "Yes", "color": "green"}}}
+          ],
+          "thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": null}, {"color": "green", "value": 1}]}
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false},
+        "textMode": "auto"
+      },
+      "targets": [{"refId": "A", "expr": "bookiev2_dependency_ok", "legendFormat": "{{service}} {{dependency}}"}]
+    },
+    {
+      "id": 8,
+      "title": "Kafka event throughput",
+      "type": "timeseries",
+      "datasource": {"type": "prometheus", "uid": "bookiev2-prometheus"},
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 12},
+      "fieldConfig": {
+        "defaults": {"unit": "reqps", "custom": {"drawStyle": "line", "lineWidth": 2, "fillOpacity": 10}},
+        "overrides": []
+      },
+      "options": {
+        "legend": {"displayMode": "list", "placement": "bottom"},
+        "tooltip": {"mode": "multi"}
+      },
+      "targets": [
+        {"refId": "A", "expr": "rate(bookiev2_events_processed[5m])", "legendFormat": "processed"},
+        {"refId": "B", "expr": "rate(bookiev2_events_books[5m])", "legendFormat": "books"},
+        {"refId": "C", "expr": "rate(bookiev2_events_interactions[5m])", "legendFormat": "interactions"}
+      ]
+    },
+    {
+      "id": 9,
+      "title": "Exporter scrape errors",
+      "type": "timeseries",
+      "datasource": {"type": "prometheus", "uid": "bookiev2-prometheus"},
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 12},
+      "fieldConfig": {
+        "defaults": {"unit": "short", "custom": {"drawStyle": "bars", "fillOpacity": 40}},
+        "overrides": []
+      },
+      "options": {
+        "legend": {"displayMode": "list", "placement": "bottom"},
+        "tooltip": {"mode": "multi"}
+      },
+      "targets": [
+        {"refId": "A", "expr": "rate(bookiev2_scrape_errors_total[5m])", "legendFormat": "{{target}}"}
+      ]
+    }
+  ]
+}
