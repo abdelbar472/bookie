@@ -40,7 +40,21 @@ python -m uvicorn catalogue.main:app --reload --port 8001
 
 > Run from the **repo root**. If you are already inside the `catalogue/` directory, use `python -m uvicorn main:app --reload --port 8001` instead.
 
+<<<<<<< HEAD
 ---
+=======
+Do **not** use `catalogue.main:app` from inside `catalogue\` — Python looks for
+a nested `catalogue` package there. Open <http://127.0.0.1:8001/docs> for
+Swagger UI.
+
+The `mongo` service is defined in the root `docker-compose.yml`. It listens on
+`127.0.0.1:27017` and keeps data in the named volume `mongo_data`.
+Stop it with `docker compose stop mongo`; delete its data with
+`docker compose down -v`.
+
+A ready-to-import Postman collection is at
+`postman/catalogue/Bookiev2-Catalogue.postman_collection.json`. External API collections are in `postman/external/`.
+>>>>>>> dd40a1a (cleaing)
 
 ## Environment
 
