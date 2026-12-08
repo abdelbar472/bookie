@@ -1,8 +1,13 @@
 # Bookie
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Python](https://img.shields.io/badge/Python-3.11%2B-blue.svg)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.100%2B-009688.svg)](https://fastapi.tiangolo.com/)
+[![Docker](https://img.shields.io/badge/Docker-Compose-2496ED.svg)](https://www.docker.com/)
+
 **A social platform for book lovers** — review books, build shelves, follow readers, and get personalized recommendations powered by embeddings and RAG.
 
-Bookie (Bookiev2) is a production-style backend built with FastAPI microservices / modular monolith patterns, event-driven updates via Kafka, vector search with Qdrant, and full observability (Prometheus + Grafana).
+Bookie (Bookiev2) is a production-style backend built with FastAPI (modular monolith + services), event-driven updates via Kafka, vector search with Qdrant, and full observability (Prometheus + Grafana).
 
 ---
 
@@ -63,7 +68,7 @@ docker compose up -d --wait   # wait until healthy
 
 Health checks are available at `/health` on every service.
 
-> **Tip:** If nothing responds, make sure Docker Desktop is running (`docker info`).
+> **Tip:** If nothing responds, make sure Docker is running (`docker info`).
 
 ### Run services locally (without full Docker)
 
@@ -292,6 +297,7 @@ bookie/
 ├── monitoring/           # Prometheus + Grafana config
 ├── proto/                # Shared gRPC contracts
 ├── docker-compose.yml
+├── LICENSE
 └── README.md
 ```
 
@@ -301,4 +307,4 @@ Each service has its own `README.md` with detailed run instructions, environment
 
 ## License
 
-This project is open source. See the repository for license details.
+This project is licensed under the [MIT License](LICENSE).
