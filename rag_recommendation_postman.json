@@ -1,0 +1,218 @@
+{
+  "info": {
+    "_postman_id": "403b2909-5a1e-450f-bcbd-355b9a89cc3d",
+    "name": "RAG & Recommendation Services",
+    "description": "Postman Collection for the FastAPI RAG and Recommendation Microservices.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "RAG Service",
+      "description": "Endpoints running on port 8005",
+      "item": [
+        {
+          "name": "Root",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "http://127.0.0.1:8005/",
+              "protocol": "http",
+              "host": ["127", "0", "0", "1"],
+              "port": "8005",
+              "path": [""]
+            }
+          }
+        },
+        {
+          "name": "Basic Health",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "http://127.0.0.1:8005/health",
+              "protocol": "http",
+              "host": ["127", "0", "0", "1"],
+              "port": "8005",
+              "path": ["health"]
+            }
+          }
+        },
+        {
+          "name": "API Health",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "http://127.0.0.1:8005/api/v1/rag/health",
+              "protocol": "http",
+              "host": ["127", "0", "0", "1"],
+              "port": "8005",
+              "path": ["api", "v1", "rag", "health"]
+            }
+          }
+        },
+        {
+          "name": "RAG Search",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "http://127.0.0.1:8005/api/v1/rag/search",
+              "protocol": "http",
+              "host": ["127", "0", "0", "1"],
+              "port": "8005",
+              "path": ["api", "v1", "rag", "search"]
+            }
+          }
+        },
+        {
+          "name": "Similar by Work ID",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "http://127.0.0.1:8005/api/v1/rag/similar/{{work_id}}",
+              "protocol": "http",
+              "host": ["127", "0", "0", "1"],
+              "port": "8005",
+              "path": ["api", "v1", "rag", "similar", "{{work_id}}"]
+            }
+          }
+        },
+        {
+          "name": "RAG Stats",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "http://127.0.0.1:8005/api/v1/rag/stats",
+              "protocol": "http",
+              "host": ["127", "0", "0", "1"],
+              "port": "8005",
+              "path": ["api", "v1", "rag", "stats"]
+            }
+          }
+        },
+        {
+          "name": "Sync Books",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "http://127.0.0.1:8005/api/v1/rag/sync/books",
+              "protocol": "http",
+              "host": ["127", "0", "0", "1"],
+              "port": "8005",
+              "path": ["api", "v1", "rag", "sync", "books"]
+            }
+          }
+        },
+        {
+          "name": "Sync Books by Work ID",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "http://127.0.0.1:8005/api/v1/rag/sync/books/by-work-id",
+              "protocol": "http",
+              "host": ["127", "0", "0", "1"],
+              "port": "8005",
+              "path": ["api", "v1", "rag", "sync", "books", "by-work-id"]
+            }
+          }
+        },
+        {
+          "name": "Thematic Search",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "http://127.0.0.1:8005/api/v1/rag/thematic",
+              "protocol": "http",
+              "host": ["127", "0", "0", "1"],
+              "port": "8005",
+              "path": ["api", "v1", "rag", "thematic"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Recommendation Service",
+      "description": "Endpoints running on port 8006",
+      "item": [
+        {
+          "name": "Root",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "http://127.0.0.1:8006/",
+              "protocol": "http",
+              "host": ["127", "0", "0", "1"],
+              "port": "8006",
+              "path": [""]
+            }
+          }
+        },
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "http://127.0.0.1:8006/api/v1/health",
+              "protocol": "http",
+              "host": ["127", "0", "0", "1"],
+              "port": "8006",
+              "path": ["api", "v1", "health"]
+            }
+          }
+        },
+        {
+          "name": "Profile Events",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "http://127.0.0.1:8006/api/v1/profile/events",
+              "protocol": "http",
+              "host": ["127", "0", "0", "1"],
+              "port": "8006",
+              "path": ["api", "v1", "profile", "events"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"user_id\": \"user_123\",\n  \"book_id\": \"9780451524935\",\n  \"interaction_type\": \"like\",\n  \"value\": 1.0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Recommend",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "http://127.0.0.1:8006/api/v1/recommend",
+              "protocol": "http",
+              "host": ["127", "0", "0", "1"],
+              "port": "8006",
+              "path": ["api", "v1", "recommend"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"user_id\": \"user_123\",\n  \"history_book_ids\": [\"9780451524935\"],\n  \"current_book_id\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,749 @@
+{
+  "info": {
+    "name": "Bookie API - Production Ready",
+    "description": "All routes verified against running services",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Auth (:8001)",
+      "item": [
+        {
+          "name": "Register",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "http://localhost:8001/api/v1/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"alice\",\n  \"email\": \"alice@example.com\",\n  \"password\": \"secret123\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.collectionVariables.set('access_token', jsonData.access_token);",
+                  "    pm.collectionVariables.set('refresh_token', jsonData.refresh_token);",
+                  "    console.log('✅ Login successful. Tokens saved.');",
+                  "} else {",
+                  "    console.log('❌ Login failed:', pm.response.text());",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "http://localhost:8001/api/v1/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"alice\",\n  \"password\": \"secret123\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Refresh Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.collectionVariables.set('access_token', jsonData.access_token);",
+                  "    pm.collectionVariables.set('refresh_token', jsonData.refresh_token);",
+                  "    console.log('✅ Token refreshed.');",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "http://localhost:8001/api/v1/refresh",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refresh_token\": \"{{refresh_token}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Logout",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('access_token', '');",
+                  "pm.collectionVariables.set('refresh_token', '');",
+                  "pm.collectionVariables.set('my_user_id', '');",
+                  "console.log('✅ Logged out. Tokens cleared.');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "http://localhost:8001/api/v1/logout",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refresh_token\": \"{{refresh_token}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Verify",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": "http://localhost:8001/api/v1/verify"
+          }
+        },
+        {
+          "name": "Health",
+          "request": {
+            "method": "GET",
+            "url": "http://localhost:8001/api/v1/health"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. User (:8002)",
+      "item": [
+        {
+          "name": "Get My Profile",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const jsonData = pm.response.json();",
+                  "    if (jsonData.id) {",
+                  "        pm.collectionVariables.set('my_user_id', jsonData.id.toString());",
+                  "        console.log('✅ User ID saved:', jsonData.id);",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": "http://localhost:8002/api/v1/me"
+          }
+        },
+        {
+          "name": "Update Profile",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{access_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "http://localhost:8002/api/v1/me",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bio\": \"Book lover\",\n  \"avatar_url\": \"https://example.com/avatar.jpg\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Get User by Username",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": "http://localhost:8002/api/v1/users/alice"
+          }
+        },
+        {
+          "name": "Get User Followers (via User)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": "http://localhost:8002/api/v1/users/1/followers"
+          }
+        },
+        {
+          "name": "Get User Following (via User)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": "http://localhost:8002/api/v1/users/1/following"
+          }
+        },
+        {
+          "name": "Check Is Following (via User)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": "http://localhost:8002/api/v1/users/1/is-following/2"
+          }
+        },
+        {
+          "name": "Get Follow Stats (via User)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": "http://localhost:8002/api/v1/users/1/follow-stats"
+          }
+        },
+        {
+          "name": "Health",
+          "request": {
+            "method": "GET",
+            "url": "http://localhost:8002/api/v1/health"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Follow (:8003)",
+      "item": [
+        {
+          "name": "Follow User",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": "http://localhost:8003/api/v1/follow/2"
+          }
+        },
+        {
+          "name": "Unfollow User",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": "http://localhost:8003/api/v1/follow/2"
+          }
+        },
+        {
+          "name": "Check Follow",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": "http://localhost:8003/api/v1/follow/check/2"
+          }
+        },
+        {
+          "name": "Get Followers",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": "http://localhost:8003/api/v1/follow/users/1/followers"
+          }
+        },
+        {
+          "name": "Get Following",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": "http://localhost:8003/api/v1/follow/users/1/following"
+          }
+        },
+        {
+          "name": "Follow Stats",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": "http://localhost:8003/api/v1/follow/users/1/stats"
+          }
+        },
+        {
+          "name": "Health",
+          "request": {
+            "method": "GET",
+            "url": "http://localhost:8003/api/v1/health"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Social (:8004)",
+      "item": [
+        {
+          "name": "Like Book",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": "{{social_base_url}}/api/v1/social/likes/9780451524935"
+          }
+        },
+        {
+          "name": "Unlike Book",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": "{{social_base_url}}/api/v1/social/likes/9780451524935"
+          }
+        },
+        {
+          "name": "Rate Book",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{access_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{social_base_url}}/api/v1/social/ratings/9780451524935",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rating\": 5\n}"
+            }
+          }
+        },
+        {
+          "name": "Get My Rating",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": "{{social_base_url}}/api/v1/social/ratings/9780451524935/me"
+          }
+        },
+        {
+          "name": "Create Review",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{access_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{social_base_url}}/api/v1/social/reviews",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"book_id\": \"9780451524935\",\n  \"title\": \"1984\",\n  \"content\": \"Amazing book\",\n  \"rating\": 5\n}"
+            }
+          }
+        },
+        {
+          "name": "Update Review",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{access_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{social_base_url}}/api/v1/social/reviews/1",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Updated review text\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Delete Review",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": "{{social_base_url}}/api/v1/social/reviews/1"
+          }
+        },
+        {
+          "name": "Like Review",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": "{{social_base_url}}/api/v1/social/reviews/1/likes"
+          }
+        },
+        {
+          "name": "Unlike Review",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": "{{social_base_url}}/api/v1/social/reviews/1/likes"
+          }
+        },
+        {
+          "name": "Reply to Review",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{access_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{social_base_url}}/api/v1/social/reviews/1/replies",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Great review!\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Get Review Replies",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": "{{social_base_url}}/api/v1/social/reviews/1/replies"
+          }
+        },
+        {
+          "name": "Get Book Reviews",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": "{{social_base_url}}/api/v1/social/books/9780451524935/reviews"
+          }
+        },
+        {
+          "name": "Get Book Stats",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": "{{social_base_url}}/api/v1/social/books/9780451524935/stats"
+          }
+        },
+        {
+          "name": "Create Shelf",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{access_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{social_base_url}}/api/v1/social/shelves",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Favorites\",\n  \"description\": \"My favorite books\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Get My Shelves",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": "{{social_base_url}}/api/v1/social/shelves/me"
+          }
+        },
+        {
+          "name": "Update Shelf",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{access_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{social_base_url}}/api/v1/social/shelves/1",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Updated Name\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Delete Shelf",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": "{{social_base_url}}/api/v1/social/shelves/1"
+          }
+        },
+        {
+          "name": "Add Book to Shelf",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{access_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{social_base_url}}/api/v1/social/shelves/1/items",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isbn\": \"9780451524935\",\n  \"status\": \"read\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Get Shelf Books",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": "{{social_base_url}}/api/v1/social/shelves/1/books"
+          }
+        },
+        {
+          "name": "Get Shelf Items",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": "{{social_base_url}}/api/v1/social/shelves/1/items"
+          }
+        },
+        {
+          "name": "Remove Book from Shelf",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": "{{social_base_url}}/api/v1/social/shelves/1/items/9780451524935"
+          }
+        },
+        {
+          "name": "Health",
+          "request": {
+            "method": "GET",
+            "url": "{{social_base_url}}/api/v1/social/health"
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. RAG (:8005)",
+      "item": [
+        {
+          "name": "Health",
+          "request": {
+            "method": "GET",
+            "url": "http://localhost:8005/api/v1/rag/health"
+          }
+        },
+        {
+          "name": "Root",
+          "request": {
+            "method": "GET",
+            "url": "http://localhost:8005/"
+          }
+        },
+        {
+          "name": "Search",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "http://localhost:8005/api/v1/rag/search?q=Dune",
+              "query": [{ "key": "q", "value": "Dune" }]
+            }
+          }
+        },
+        {
+          "name": "Get Similar Books",
+          "request": {
+            "method": "GET",
+            "url": "http://localhost:8005/api/v1/rag/similar/OL12345W"
+          }
+        },
+        {
+          "name": "Get Stats",
+          "request": {
+            "method": "GET",
+            "url": "http://localhost:8005/api/v1/rag/stats"
+          }
+        },
+        {
+          "name": "Sync Books",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "http://localhost:8005/api/v1/rag/sync/books"
+          }
+        },
+        {
+          "name": "Sync by Work ID",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "http://localhost:8005/api/v1/rag/sync/books/by-work-id"
+          }
+        },
+        {
+          "name": "Thematic Search",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "http://localhost:8005/api/v1/rag/thematic",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"themes\": [\"dystopian\", \"political\"],\n  \"limit\": 10\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Recommendation (:8006)",
+      "item": [
+        {
+          "name": "Health",
+          "request": {
+            "method": "GET",
+            "url": "http://localhost:8006/api/v1/health"
+          }
+        },
+        {
+          "name": "Root",
+          "request": {
+            "method": "GET",
+            "url": "http://localhost:8006/"
+          }
+        },
+        {
+          "name": "Get Recommendations",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": {
+              "raw": "http://localhost:8006/api/v1/recommend?top_k=10&diversify=true",
+              "query": [
+                { "key": "top_k", "value": "10" },
+                { "key": "diversify", "value": "true" }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"user_id\": \"{{my_user_id}}\",\n  \"history_book_ids\": [\"9780451524935\"],\n  \"current_book_id\": \"\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Send Interaction Event",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "http://localhost:8006/api/v1/profile/events",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"user_id\": \"{{my_user_id}}\",\n  \"book_id\": \"9780451524935\",\n  \"interaction_type\": \"rating\",\n  \"value\": 5.0\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Book (:8007)",
+      "item": [
+        {
+          "name": "Root",
+          "request": {
+            "method": "GET",
+            "url": "{{book_base_url}}/"
+          }
+        },
+        {
+          "name": "Health",
+          "request": {
+            "method": "GET",
+            "url": "{{book_base_url}}/api/v3/health"
+          }
+        },
+        {
+          "name": "Search Books",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{book_base_url}}/api/v3/books/search?q=Dune&limit=10&force_refresh=false",
+              "query": [
+                { "key": "q", "value": "Dune" },
+                { "key": "limit", "value": "10" },
+                { "key": "force_refresh", "value": "false" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Search Authors",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{book_base_url}}/api/v3/authors/search?name=Agatha%20Christie&force_refresh=false",
+              "query": [
+                { "key": "name", "value": "Agatha Christie" },
+                { "key": "force_refresh", "value": "false" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Author Books",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{book_base_url}}/api/v3/authors/agatha-christie/books?limit=50&offset=0&force_refresh=false",
+              "query": [
+                { "key": "limit", "value": "50" },
+                { "key": "offset", "value": "0" },
+                { "key": "force_refresh", "value": "false" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Search Series",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{book_base_url}}/api/v3/series/search?name=Harry%20Potter&force_refresh=false",
+              "query": [
+                { "key": "name", "value": "Harry Potter" },
+                { "key": "force_refresh", "value": "false" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Unified Search (Book)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{book_base_url}}/api/v3/search",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"Dune\",\n  \"type\": \"book\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Unified Search (Author)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{book_base_url}}/api/v3/search",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"Agatha Christie\",\n  \"type\": \"author\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Unified Search (Series)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{book_base_url}}/api/v3/search",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"Harry Potter\",\n  \"type\": \"series\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Docs",
+          "request": {
+            "method": "GET",
+            "url": "{{book_base_url}}/docs"
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    { "key": "access_token", "value": "", "type": "string" },
+    { "key": "refresh_token", "value": "", "type": "string" },
+    { "key": "my_user_id", "value": "1", "type": "string" },
+    { "key": "social_base_url", "value": "http://localhost:8004", "type": "string" },
+    { "key": "book_base_url", "value": "http://localhost:8007", "type": "string" }
+  ]
+}
