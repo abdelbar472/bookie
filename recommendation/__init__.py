@@ -1,2 +1,0 @@
-"""Recommendation microservice package."""
-
