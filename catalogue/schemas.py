@@ -40,6 +40,7 @@ class BookBase(BaseModel):
 
 class BookOut(BookBase):
     id: str
+    slug: str = ""
     created_at: datetime
     updated_at: datetime
 
@@ -62,6 +63,7 @@ class AuthorBase(BaseModel):
 
 class AuthorOut(AuthorBase):
     id: str
+    slug: str = ""
     book_ids: list[str] = Field(default_factory=list)
     created_at: datetime
     updated_at: datetime
@@ -80,6 +82,7 @@ class SeriesBase(BaseModel):
 
 class SeriesOut(SeriesBase):
     id: str
+    slug: str = ""
     book_ids: list[str] = Field(default_factory=list)
     created_at: datetime
     updated_at: datetime
@@ -181,6 +184,54 @@ class SourceTestResponse(BaseModel):
     items: list[dict[str, Any]]
 
 
+class SitemapBookItem(BaseModel):
+    id: str
+    slug: str = ""
+    title: str
+    language: str = "en"
+    isbn13: str | None = None
+    isbn10: str | None = None
+    cover_url: str | None = None
+    updated_at: datetime
+
+
+class SitemapAuthorItem(BaseModel):
+    id: str
+    slug: str = ""
+    name: str
+    language: str = "en"
+    updated_at: datetime
+
+
+class SitemapSeriesItem(BaseModel):
+    id: str
+    slug: str = ""
+    name: str
+    language: str = "en"
+    updated_at: datetime
+
+
+class SitemapBooksResponse(BaseModel):
+    total: int
+    skip: int
+    limit: int
+    items: list[SitemapBookItem]
+
+
+class SitemapAuthorsResponse(BaseModel):
+    total: int
+    skip: int
+    limit: int
+    items: list[SitemapAuthorItem]
+
+
+class SitemapSeriesResponse(BaseModel):
+    total: int
+    skip: int
+    limit: int
+    items: list[SitemapSeriesItem]
+
+
 class HealthResponse(BaseModel):
     status: str
     service: str
@@ -209,6 +260,12 @@ __all__ = [
     "SeriesListResponse",
     "SeriesOut",
     "SeriesSearchResponse",
+    "SitemapAuthorItem",
+    "SitemapAuthorsResponse",
+    "SitemapBookItem",
+    "SitemapBooksResponse",
+    "SitemapSeriesItem",
+    "SitemapSeriesResponse",
     "SourceRef",
     "SourceTestResponse",
     "SeriesRef",
