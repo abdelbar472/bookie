@@ -24,6 +24,7 @@ from .helpers import (
     extract_series,
     is_arabic,
     make_record_id,
+    make_slug,
     normalize_text,
     safe_year,
 )
@@ -51,11 +52,20 @@ def _source_ref(source: Any, external_id: Any = None, url: Any = None) -> dict[s
     }
 
 
+def _slug_for(data: dict[str, Any]) -> str:
+    raw_id = str(data.get("id") or "")
+    tail = raw_id.rsplit("_", 1)[-1][-8:] if raw_id else ""
+    base = data.get("title") or data.get("name") or "item"
+    slug = make_slug(base, max_length=80)
+    return f"{slug}-{tail}" if tail else slug
+
+
 def _serialize(doc: dict[str, Any]) -> dict[str, Any]:
     data = dict(doc)
     raw_id = data.pop("_id", None)
     if raw_id is not None:
         data["id"] = str(raw_id)
+    data.setdefault("slug", _slug_for(data))
     return data
 
 
@@ -405,7 +415,24 @@ async def list_books(
 
 
 async def get_book(db: Any, book_id: str) -> dict[str, Any] | None:
-    doc = await _find_by_id(db.books, book_id)
+    value = str(book_id or "").strip()
+    if not value:
+        return None
+    doc = await _find_by_id(db.books, value)
+    if not doc:
+        # SEO-friendly fallback: allow ISBN lookups on the detail route.
+        isbn = re.sub(r"\D", "", value)
+        if len(isbn) in (10, 13):
+            doc = await db.books.find_one({"$or": [{"isbn13": isbn}, {"isbn10": isbn}]})
+    if not doc:
+        # Fallback for slug-based URLs: resolve by matching computed slug.
+        # This scans a small candidate set by normalized title prefix.
+        # As a safe fallback, try exact id-like tail match via regex on _id.
+        tail = value.rsplit("-", 1)[-1]
+        if tail:
+            doc = await db.books.find_one({"_id": {"$regex": f"{re.escape(tail)}$"}})
+            if doc and _slug_for(_serialize(dict(doc))) != value:
+                doc = None
     return _serialize(doc) if doc else None
 
 
@@ -584,7 +611,16 @@ async def list_authors(
 
 
 async def get_author(db: Any, author_id: str) -> dict[str, Any] | None:
-    doc = await _find_by_id(db.authors, author_id)
+    value = str(author_id or "").strip()
+    if not value:
+        return None
+    doc = await _find_by_id(db.authors, value)
+    if not doc:
+        tail = value.rsplit("-", 1)[-1]
+        if tail:
+            doc = await db.authors.find_one({"_id": {"$regex": f"{re.escape(tail)}$"}})
+            if doc and _slug_for(_serialize(dict(doc))) != value:
+                doc = None
     return _serialize(doc) if doc else None
 
 
@@ -723,7 +759,16 @@ async def list_series(
 
 
 async def get_series(db: Any, series_id: str) -> dict[str, Any] | None:
-    doc = await _find_by_id(db.series, series_id)
+    value = str(series_id or "").strip()
+    if not value:
+        return None
+    doc = await _find_by_id(db.series, value)
+    if not doc:
+        tail = value.rsplit("-", 1)[-1]
+        if tail:
+            doc = await db.series.find_one({"_id": {"$regex": f"{re.escape(tail)}$"}})
+            if doc and _slug_for(_serialize(dict(doc))) != value:
+                doc = None
     return _serialize(doc) if doc else None
 
 
@@ -763,6 +808,98 @@ async def get_books_by_author(
     return [_serialize(doc) async for doc in cursor]
 
 
+async def sitemap_books(
+    db: Any,
+    limit: int,
+    skip: int = 0,
+    language: str | None = None,
+) -> dict[str, Any]:
+    """Paginated lightweight book list for Next.js sitemap/SSG."""
+    mongo_query: dict[str, Any] = {}
+    if language:
+        mongo_query["language"] = language
+    total = await db.books.count_documents(mongo_query)
+    cursor = (
+        db.books.find(
+            mongo_query,
+            {
+                "_id": 1,
+                "title": 1,
+                "language": 1,
+                "isbn13": 1,
+                "isbn10": 1,
+                "cover_url": 1,
+                "updated_at": 1,
+            },
+        )
+        .sort("updated_at", -1)
+        .skip(skip)
+        .limit(limit)
+    )
+    return {
+        "total": total,
+        "skip": skip,
+        "limit": limit,
+        "items": [_serialize(doc) async for doc in cursor],
+    }
+
+
+async def sitemap_authors(
+    db: Any,
+    limit: int,
+    skip: int = 0,
+    language: str | None = None,
+) -> dict[str, Any]:
+    """Paginated lightweight author list for Next.js sitemap/SSG."""
+    mongo_query: dict[str, Any] = {}
+    if language:
+        mongo_query["language"] = language
+    total = await db.authors.count_documents(mongo_query)
+    cursor = (
+        db.authors.find(
+            mongo_query,
+            {"_id": 1, "name": 1, "language": 1, "updated_at": 1},
+        )
+        .sort("updated_at", -1)
+        .skip(skip)
+        .limit(limit)
+    )
+    return {
+        "total": total,
+        "skip": skip,
+        "limit": limit,
+        "items": [_serialize(doc) async for doc in cursor],
+    }
+
+
+async def sitemap_series(
+    db: Any,
+    limit: int,
+    skip: int = 0,
+    language: str | None = None,
+) -> dict[str, Any]:
+    """Paginated lightweight series list for Next.js sitemap/SSG."""
+    mongo_query: dict[str, Any] = {}
+    if language:
+        mongo_query["language"] = language
+    total = await db.series.count_documents(mongo_query)
+    cursor = (
+        db.series.find(
+            mongo_query,
+            {"_id": 1, "name": 1, "language": 1, "updated_at": 1},
+        )
+        .sort("updated_at", -1)
+        .skip(skip)
+        .limit(limit)
+    )
+    return {
+        "total": total,
+        "skip": skip,
+        "limit": limit,
+        "items": [_serialize(doc) async for doc in cursor],
+    }
+
+
 async def search_all(db: Any, query: str, limit: int) -> dict[str, Any]:
     """One request that searches books, authors and series together."""
     per_source = max(1, min(limit, 5))
@@ -792,4 +929,7 @@ __all__ = [
     "search_authors",
     "search_books",
     "search_series",
+    "sitemap_authors",
+    "sitemap_books",
+    "sitemap_series",
 ]
