@@ -1,16 +1,12 @@
 export type SemanticMatch = {
+  book_id: string;
   score: number;
-  book: {
-    id: string;
-    title: string;
-    authors: string[];
-    description?: string | null;
-    isbn13?: string | null;
-    isbn10?: string | null;
-    language: string;
-    cover_url?: string | null;
-    subjects: string[];
-  };
+  title: string;
+  authors: string[];
+  description?: string | null;
+  language: string;
+  cover_url?: string | null;
+  url?: string | null;
 };
 
 export type SemanticSearchResponse = {

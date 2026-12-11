@@ -4,6 +4,16 @@ import { notFound } from "next/navigation";
 import { getBook } from "@/lib/catalogue";
 import { searchSimilarBooks } from "@/lib/discovery";
 
+type SimilarItem = {
+  score: number;
+  book_id: string;
+  title: string;
+  authors: string[];
+  description?: string | null;
+  language: string;
+  cover_url?: string | null;
+};
+
 type Props = { params: Promise<{ id: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -29,30 +39,38 @@ export default async function SimilarBooksPage({ params }: Props) {
     .filter(Boolean)
     .join(" ");
   const similar = await searchSimilarBooks(query, 12, book.language).catch(() => null);
-  const items = (similar?.items || []).filter((m) => m.book?.id !== book.id);
+  const items = (similar?.items || []).filter((m: SimilarItem) => m.book_id !== book.id);
 
   return (
     <div>
-      <p className="meta"><Link href={`/books/${encodeURIComponent(book.slug || book.id)}`}>← Back to {book.title}</Link></p>
+      <p className="meta"><Link href={`/books/${encodeURIComponent(book.slug || book.id)}`}>&larr; Back to {book.title}</Link></p>
       <h1>Books like {book.title}</h1>
       <p className="muted">Similar books based on title, author, and subjects.</p>
       {!similar ? (
-        <p className="muted">Recommendations are unavailable right now (discovery service offline).</p>
+        <section className="empty">
+          <h2>Recommendations unavailable</h2>
+          <p>The discovery service is offline right now.</p>
+        </section>
       ) : items.length === 0 ? (
-        <p className="muted">No similar books found yet.</p>
+        <section className="empty">
+          <h2>No similar books found</h2>
+          <p>We couldn't find similar books for this title yet.</p>
+        </section>
       ) : (
         <div className="grid">
           {items.map((m) => (
-            <article key={m.book.id} className="card">
-              {m.book.cover_url ? (
+            <article key={m.book_id} className="card" role="listitem">
+              {m.cover_url ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img className="cover" src={m.book.cover_url} alt={m.book.title} loading="lazy" />
-              ) : <div className="cover" />}
+                <img className="cover" src={m.cover_url} alt={m.title} loading="lazy" />
+              ) : (
+                <div className="cover" />
+              )}
               <h2 style={{ fontSize: 18, margin: "10px 0 4px" }}>
-                <Link href={`/books/${encodeURIComponent(m.book.id)}`}>{m.book.title}</Link>
+                <Link href={`/books/${encodeURIComponent(m.book_id)}`}>{m.title}</Link>
               </h2>
-              <p className="meta">{m.book.authors?.slice(0, 2).join(", ") || "Unknown author"}</p>
-              <span className="pill">{m.book.language || "en"}</span>
+              <p className="meta">{m.authors?.slice(0, 2).join(", ") || "Unknown author"}</p>
+              <span className="pill">{m.language || "en"}</span>
             </article>
           ))}
         </div>

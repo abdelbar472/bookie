@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { catalogueFetch } from "@/lib/catalogue";
 
@@ -39,6 +40,9 @@ export default async function SeriesPage({ params }: Props) {
       <h1>{series.name}</h1>
       {series.description ? <p>{series.description}</p> : <p className="muted">No description available.</p>}
       <p className="meta">{series.book_ids?.length || 0} books in this series.</p>
+      <p style={{ marginTop: 24 }}>
+        <Link href={`/books?search=${encodeURIComponent(series.name)}`} className="btn">Books in this series →</Link>
+      </p>
     </div>
   );
 }

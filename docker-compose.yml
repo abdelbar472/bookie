@@ -75,6 +75,10 @@ services:
     build:
       context: .
       dockerfile: catalogue/Dockerfile
+      cache_from:
+        - type=local,src=.cache/buildx/catalogue
+      cache_to:
+        - type=local,dest=.cache/buildx/catalogue,mode=max
     container_name: bookiev2-catalogue
     restart: unless-stopped
     ports:
@@ -109,6 +113,10 @@ services:
     build:
       context: .
       dockerfile: discovery/Dockerfile
+      cache_from:
+        - type=local,src=.cache/buildx/discovery
+      cache_to:
+        - type=local,dest=.cache/buildx/discovery,mode=max
     container_name: bookiev2-discovery
     restart: unless-stopped
     ports:
@@ -155,6 +163,10 @@ services:
     build:
       context: .
       dockerfile: core/Dockerfile
+      cache_from:
+        - type=local,src=.cache/buildx/core
+      cache_to:
+        - type=local,dest=.cache/buildx/core,mode=max
     container_name: bookiev2-core
     restart: unless-stopped
     ports:
@@ -192,6 +204,10 @@ services:
     build:
       context: .
       dockerfile: monitoring/Dockerfile
+      cache_from:
+        - type=local,src=.cache/buildx/metrics-exporter
+      cache_to:
+        - type=local,dest=.cache/buildx/metrics-exporter,mode=max
     container_name: bookiev2-metrics-exporter
     restart: unless-stopped
     ports:
@@ -247,6 +263,8 @@ services:
       GF_SECURITY_ADMIN_USER: admin
       GF_SECURITY_ADMIN_PASSWORD: secret123
       GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
     volumes:
       - grafana_data:/var/lib/grafana
       - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
@@ -256,6 +274,39 @@ services:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:3000/api/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks:
+      - bookiev2
+
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+      cache_from:
+        - type=local,src=.cache/buildx/web
+      cache_to:
+        - type=local,dest=.cache/buildx/web,mode=max
+      args:
+        NEXT_PUBLIC_SITE_URL: http://localhost:3001
+    container_name: bookiev2-web
+    restart: unless-stopped
+    ports:
+      - "3001:3000"
+    environment:
+      CATALOGUE_API_URL: http://catalogue:8001
+      CORE_API_URL: http://core:8000
+      DISCOVERY_API_URL: http://discovery:8002
+      NEXT_PUBLIC_SITE_URL: http://localhost:3001
+    depends_on:
+      catalogue:
+        condition: service_healthy
+      core:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:3000/ || exit 1"]
       interval: 15s
       timeout: 5s
       retries: 10

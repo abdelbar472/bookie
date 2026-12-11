@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { catalogueFetch, type Author } from "@/lib/catalogue";
 
@@ -29,8 +30,11 @@ export default async function AuthorPage({ params }: Props) {
       <h1>{author.name}</h1>
       {author.bio ? <p>{author.bio}</p> : <p className="muted">No biography available.</p>}
       {author.wikipedia_url ? (
-        <p><a href={author.wikipedia_url} target="_blank" rel="noreferrer">Wikipedia</a></p>
+        <p><a href={author.wikipedia_url} target="_blank" rel="noreferrer">Wikipedia →</a></p>
       ) : null}
+      <p style={{ marginTop: 24 }}>
+        <Link href={`/books?search=${encodeURIComponent(author.name)}`} className="btn">Books by {author.name} →</Link>
+      </p>
     </div>
   );
 }

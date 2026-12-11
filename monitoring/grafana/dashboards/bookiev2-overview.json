@@ -4,9 +4,8 @@
   "tags": ["bookiev2", "kafka"],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "refresh": "15s",
-  "editable": true,
   "time": {
     "from": "now-1h",
     "to": "now"
@@ -184,10 +183,68 @@
     },
     {
       "id": 8,
-      "title": "Kafka event throughput",
+      "title": "HTTP request rate",
       "type": "timeseries",
       "datasource": {"type": "prometheus", "uid": "bookiev2-prometheus"},
       "gridPos": {"h": 8, "w": 12, "x": 0, "y": 12},
+      "fieldConfig": {
+        "defaults": {"unit": "reqps", "custom": {"drawStyle": "line", "lineWidth": 2, "fillOpacity": 10}},
+        "overrides": []
+      },
+      "options": {
+        "legend": {"displayMode": "list", "placement": "bottom"},
+        "tooltip": {"mode": "multi"}
+      },
+      "targets": [
+        {"refId": "A", "expr": "rate(http_requests_total[5m])", "legendFormat": "{{service}} {{method}} {{endpoint}}"}
+      ]
+    },
+    {
+      "id": 9,
+      "title": "HTTP request duration",
+      "type": "timeseries",
+      "datasource": {"type": "prometheus", "uid": "bookiev2-prometheus"},
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 12},
+      "fieldConfig": {
+        "defaults": {"unit": "s", "custom": {"drawStyle": "line", "lineWidth": 2, "fillOpacity": 10}},
+        "overrides": []
+      },
+      "options": {
+        "legend": {"displayMode": "list", "placement": "bottom"},
+        "tooltip": {"mode": "multi"}
+      },
+      "targets": [
+        {"refId": "A", "expr": "http_request_duration_seconds", "legendFormat": "{{service}} {{method}} {{endpoint}}"}
+      ]
+    },
+    {
+      "id": 10,
+      "title": "HTTP status codes",
+      "type": "stat",
+      "datasource": {"type": "prometheus", "uid": "bookiev2-prometheus"},
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 20},
+      "fieldConfig": {
+        "defaults": {"unit": "short"},
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false},
+        "textMode": "auto"
+      },
+      "targets": [
+        {"refId": "A", "expr": "http_requests_total", "legendFormat": "{{status_code}} {{service}}"}
+      ]
+    },
+    {
+      "id": 11,
+      "title": "Kafka event throughput",
+      "type": "timeseries",
+      "datasource": {"type": "prometheus", "uid": "bookiev2-prometheus"},
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 20},
       "fieldConfig": {
         "defaults": {"unit": "reqps", "custom": {"drawStyle": "line", "lineWidth": 2, "fillOpacity": 10}},
         "overrides": []
@@ -203,11 +260,11 @@
       ]
     },
     {
-      "id": 9,
+      "id": 12,
       "title": "Exporter scrape errors",
       "type": "timeseries",
       "datasource": {"type": "prometheus", "uid": "bookiev2-prometheus"},
-      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 12},
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 28},
       "fieldConfig": {
         "defaults": {"unit": "short", "custom": {"drawStyle": "bars", "fillOpacity": 40}},
         "overrides": []

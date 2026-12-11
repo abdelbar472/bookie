@@ -90,7 +90,10 @@ export async function getSitemapBooks(params: { limit?: number; skip?: number; l
   q.set("limit", String(params.limit ?? 1000));
   q.set("skip", String(params.skip ?? 0));
   if (params.language) q.set("language", params.language);
-  return catalogueFetch<Paged<SitemapBookItem>>(`/api/v1/catalogue/sitemap/books?${q.toString()}`);
+  // Sitemap must always reflect the latest catalogue; never serve a stale cached page.
+  return catalogueFetch<Paged<SitemapBookItem>>(`/api/v1/catalogue/sitemap/books?${q.toString()}`, {
+    next: { revalidate: 0 },
+  });
 }
 
 export async function getSitemapAuthors(params: { limit?: number; skip?: number; language?: string } = {}) {
@@ -100,6 +103,7 @@ export async function getSitemapAuthors(params: { limit?: number; skip?: number;
   if (params.language) q.set("language", params.language);
   return catalogueFetch<Paged<{ id: string; slug: string; name: string; language: string; updated_at: string }>>(
     `/api/v1/catalogue/sitemap/authors?${q.toString()}`,
+    { next: { revalidate: 0 } },
   );
 }
 
@@ -110,5 +114,6 @@ export async function getSitemapSeries(params: { limit?: number; skip?: number; 
   if (params.language) q.set("language", params.language);
   return catalogueFetch<Paged<{ id: string; slug: string; name: string; language: string; updated_at: string }>>(
     `/api/v1/catalogue/sitemap/series?${q.toString()}`,
+    { next: { revalidate: 0 } },
   );
 }

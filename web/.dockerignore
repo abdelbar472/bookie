@@ -1,0 +1,13 @@
+node_modules
+.next
+out
+.env
+.env.*
+*.log
+.git
+.gitignore
+README.md
+Dockerfile
+npm-debug.log*
+Dockerfile.d
+.ipynb_checkpoints

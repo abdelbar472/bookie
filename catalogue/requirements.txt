@@ -7,3 +7,4 @@ python-dotenv>=1.0
 aiokafka>=0.10
 grpcio>=1.60
 protobuf>=4.25
+prometheus-client>=0.20

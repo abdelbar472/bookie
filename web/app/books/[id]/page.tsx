@@ -75,7 +75,12 @@ export default async function BookPage({ params }: Props) {
         </p>
         <h1>{book.title}</h1>
         <p className="muted">{book.authors?.length ? book.authors.join(", ") : "Unknown author"}</p>
-        {book.description ? <p>{book.description}</p> : <p className="muted">No description available.</p>}
+        <p
+          className="description"
+          style={{ maxHeight: book.description && book.description.length > 300 ? 200 : "auto", overflow: "hidden", position: "relative" }}
+        >
+          {book.description ? book.description : "No description available."}
+        </p>
         <p className="meta">
           {book.isbn13 ? <>ISBN-13: {book.isbn13} · </> : null}
           {book.isbn10 ? <>ISBN-10: {book.isbn10}</> : null}
@@ -83,8 +88,8 @@ export default async function BookPage({ params }: Props) {
         {book.subjects?.length ? (
           <p className="meta">Subjects: {book.subjects.slice(0, 8).join(", ")}</p>
         ) : null}
-        <p style={{ marginTop: 16 }}>
-          <Link href={`/books/${encodeURIComponent(book.slug || book.id)}/similar`}>See books like this →</Link>
+        <p style={{ marginTop: 24 }}>
+          <Link href={`/books/${encodeURIComponent(book.slug || book.id)}/similar`} className="btn">See books like this →</Link>
         </p>
       </div>
       <script

@@ -106,7 +106,7 @@ async def track_interaction(
     value: float = 0.0,
 ) -> bool:
     """Queue a social interaction for discovery via Kafka (never blocks on it)."""
-    if not settings.EXTERNAL_SERVICES_ENABLED:
+    if not settings.KAFKA_ENABLED:
         return False
     return await events.publish_interaction(
         user_id=user_id,

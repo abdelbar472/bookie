@@ -14,7 +14,7 @@ import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Response
 from fastapi.middleware.cors import CORSMiddleware
 
 # Support both launch styles:
@@ -31,6 +31,7 @@ from catalogue.external import close_http_client  # noqa: E402
 from catalogue.grpc_server import is_running as grpc_running, start_server, stop_server  # noqa: E402
 from catalogue.routers import router as catalogue_router  # noqa: E402
 from catalogue.schemas import HealthResponse  # noqa: E402
+from catalogue.metrics import MetricsMiddleware, metrics_endpoint  # noqa: E402
 
 logging.basicConfig(
     level=getattr(logging, settings.LOG_LEVEL.upper(), logging.INFO),
@@ -83,6 +84,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.add_middleware(MetricsMiddleware)
 
 app.include_router(catalogue_router)
 
@@ -105,6 +107,11 @@ async def health() -> dict[str, object]:
         "sources": list(SOURCES),
         "google_books_configured": bool(settings.GOOGLE_BOOKS_API_KEY),
     }
+
+
+@app.get("/metrics", include_in_schema=False)
+async def metrics() -> Response:
+    return metrics_endpoint()
 
 
 if __name__ == "__main__":

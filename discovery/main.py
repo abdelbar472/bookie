@@ -21,7 +21,7 @@ import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Response
 from fastapi.middleware.cors import CORSMiddleware
 
 # Support both launch styles (root package and direct directory launch).
@@ -36,6 +36,7 @@ from discovery.events import is_running as kafka_running, start_consumer, stop_c
 from discovery.grpc_server import is_running as grpc_running, start_server, stop_server  # noqa: E402
 from discovery.routers import router as discovery_router  # noqa: E402
 from discovery.schemas import HealthResponse  # noqa: E402
+from discovery.metrics import MetricsMiddleware, metrics_endpoint  # noqa: E402
 from discovery.vector import close_qdrant, ensure_collections, ping_qdrant  # noqa: E402
 
 logging.basicConfig(
@@ -101,6 +102,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.add_middleware(MetricsMiddleware)
 
 app.include_router(discovery_router)
 
@@ -125,6 +127,11 @@ async def health() -> dict[str, object]:
         "model": settings.EMBEDDING_MODEL,
         "dimensions": settings.EMBEDDING_DIM,
     }
+
+
+@app.get("/metrics", include_in_schema=False)
+async def metrics() -> Response:
+    return metrics_endpoint()
 
 
 if __name__ == "__main__":

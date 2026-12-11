@@ -1,0 +1,11 @@
+__pycache__
+*.py[cod]
+*$py.class
+.env
+*.log
+.git
+.gitignore
+README.md
+Dockerfile
+run.py
+.ipynb_checkpoints

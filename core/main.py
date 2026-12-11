@@ -11,7 +11,7 @@ import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 
 # Make the shared ``proto`` package importable when core is launched by path.
@@ -24,6 +24,7 @@ from .database import create_db_and_tables
 from .events import is_enabled as kafka_events_enabled
 from .events import published_count, start_events, stop_events, topic_name
 from .integrations import close_external_channels
+from .metrics import MetricsMiddleware, metrics_endpoint  # noqa: E402
 
 # Module HTTP adapters – all mounted in this one application.
 from .auth.routers import router as auth_router  # noqa: E402
@@ -67,6 +68,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.add_middleware(MetricsMiddleware)
 
 
 @app.middleware("http")
@@ -96,6 +98,10 @@ async def health() -> dict:
         "interaction_topic": topic_name(),
         "interactions_published": published_count(),
     }
+
+@app.get("/metrics", include_in_schema=False)
+async def metrics() -> Response:
+    return metrics_endpoint()
 
 
 # Public HTTP contract is unchanged: auth/user stay at /api/v1,
