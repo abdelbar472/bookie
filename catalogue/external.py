@@ -14,6 +14,13 @@ from urllib.parse import quote
 
 import httpx
 
+from .circuit_breaker import (
+    google_books_breaker,
+    openlibrary_breaker,
+    internet_archive_breaker,
+    wikipedia_breaker,
+    CircuitBreakerOpenError,
+)
 from .config import settings
 from .helpers import as_list, clean_html, detect_language
 
@@ -44,10 +51,43 @@ async def close_http_client() -> None:
     _session = None
 
 
+def _breaker_for(source: str):
+    """Return the circuit breaker for a given source name."""
+    mapping = {
+        "google_books": google_books_breaker,
+        "google_books (keyless)": google_books_breaker,
+        "openlibrary": openlibrary_breaker,
+        "openlibrary_author": openlibrary_breaker,
+        "openlibrary author books": openlibrary_breaker,
+        "internet_archive": internet_archive_breaker,
+        "wikipedia": wikipedia_breaker,
+    }
+    for key, breaker in mapping.items():
+        if source.startswith(key):
+            return breaker
+    return None
+
+
 async def _fetch_json(
     url: str,
     params: dict[str, Any] | None,
     *,
+    source: str,
+) -> tuple[dict[str, Any] | None, int]:
+    """Return ``(payload, status_code)`` so callers can retry on 400."""
+    breaker = _breaker_for(source)
+    if breaker is not None:
+        try:
+            return await breaker.call_async(_fetch_json_unprotected, url, params, source)
+        except CircuitBreakerOpenError:
+            logger.warning("%s circuit breaker is open, skipping request", source)
+            return None, 0
+    return await _fetch_json_unprotected(url, params, source)
+
+
+async def _fetch_json_unprotected(
+    url: str,
+    params: dict[str, Any] | None,
     source: str,
 ) -> tuple[dict[str, Any] | None, int]:
     """Return ``(payload, status_code)`` so callers can retry on 400."""

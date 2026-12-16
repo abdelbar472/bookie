@@ -58,3 +58,26 @@ async def get_current_user_id(
 ) -> int:
     """Convenience dependency for modules that only need the user id."""
     return current_user.id
+
+
+async def get_optional_current_user(
+    credentials: HTTPAuthorizationCredentials | None = Depends(_security),
+    session: AsyncSession = Depends(get_session),
+) -> auth_schemas.UserResponse | None:
+    """Return the authenticated user when a valid token is present, else ``None``.
+
+    Used by public profile/follow-list endpoints so signed-in visitors get
+    personalised follow flags while anonymous visitors can still browse.
+    """
+    if credentials is None:
+        return None
+
+    token_data = auth_services.decode_access_token(credentials.credentials)
+    if token_data is None or token_data.user_id is None:
+        return None
+
+    user = await auth_services.get_user_by_id(session, token_data.user_id)
+    if user is None or not user.is_active:
+        return None
+
+    return auth_schemas.UserResponse.model_validate(user)

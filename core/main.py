@@ -29,6 +29,7 @@ from .metrics import MetricsMiddleware, metrics_endpoint  # noqa: E402
 # Module HTTP adapters – all mounted in this one application.
 from .auth.routers import router as auth_router  # noqa: E402
 from .follow.routers import router as follow_router  # noqa: E402
+from .reading.routers import router as reading_router  # noqa: E402
 from .social.routers import router as social_router  # noqa: E402
 from .user.routers import router as user_router  # noqa: E402
 
@@ -38,7 +39,7 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-MODULES = ("auth", "user", "follow", "social")
+MODULES = ("auth", "user", "follow", "reading", "social")
 
 
 @asynccontextmanager
@@ -109,4 +110,5 @@ async def metrics() -> Response:
 app.include_router(auth_router, prefix="/api/v1")
 app.include_router(user_router, prefix="/api/v1")
 app.include_router(follow_router, prefix="/api/v1")
+app.include_router(reading_router, prefix="/api/v1")
 app.include_router(social_router, prefix="/api/v1")

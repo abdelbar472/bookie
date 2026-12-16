@@ -24,13 +24,21 @@ async function proxy(req: NextRequest, ctx: { params: Promise<{ path: string[] }
   }
 
   const upstream = await fetch(url, init);
+  const status = upstream.status;
+  const responseHeaders = new Headers({
+    "content-type": upstream.headers.get("content-type") || "application/json",
+    "cache-control": upstream.headers.get("cache-control") || "no-store",
+  });
+
+  // 204/205/304 responses must not carry a body.
+  if (status === 204 || status === 205 || status === 304) {
+    return new NextResponse(null, { status, headers: responseHeaders });
+  }
+
   const body = await upstream.text();
   return new NextResponse(body, {
-    status: upstream.status,
-    headers: {
-      "content-type": upstream.headers.get("content-type") || "application/json",
-      "cache-control": upstream.headers.get("cache-control") || "no-store",
-    },
+    status,
+    headers: responseHeaders,
   });
 }
 

@@ -11,6 +11,7 @@ export type Book = {
   language: string;
   cover_url?: string | null;
   url?: string | null;
+  series?: { name: string; volume?: string | null; normalized_name: string } | null;
   subjects: string[];
   created_at: string;
   updated_at: string;
@@ -24,9 +25,26 @@ export type Author = {
   language: string;
   bio?: string | null;
   wikipedia_url?: string | null;
+  openlibrary_url?: string | null;
+  cover_url?: string | null;
+  birth_date?: string | null;
+  death_date?: string | null;
   book_ids: string[];
   created_at: string;
   updated_at: string;
+};
+
+export type Series = {
+  id: string;
+  slug: string;
+  name: string;
+  normalized_name: string;
+  language: string;
+  description?: string | null;
+  cover_url?: string | null;
+  book_ids: string[];
+  created_at?: string;
+  updated_at?: string;
 };
 
 export type Paged<T> = {
@@ -34,6 +52,14 @@ export type Paged<T> = {
   skip: number;
   limit: number;
   items: T[];
+};
+
+export type BookSearchResult = {
+  query: string;
+  total: number;
+  fetched: number;
+  stored: number;
+  items: Book[];
 };
 
 export type SitemapBookItem = {
@@ -77,12 +103,43 @@ export async function getBook(idOrSlug: string) {
   return catalogueFetch<Book>(`/api/v1/catalogue/books/${encodeURIComponent(idOrSlug)}`);
 }
 
-export async function listBooks(params: { limit?: number; skip?: number; language?: string } = {}) {
+export async function listBooks(params: { limit?: number; skip?: number; language?: string; search?: string } = {}) {
   const q = new URLSearchParams();
   if (params.limit) q.set("limit", String(params.limit));
   if (params.skip) q.set("skip", String(params.skip));
   if (params.language) q.set("language", params.language);
+  if (params.search) q.set("search", params.search);
   return catalogueFetch<Paged<Book>>(`/api/v1/catalogue/books?${q.toString()}`);
+}
+
+export async function listAuthors(
+  params: { limit?: number; skip?: number; language?: string; bookId?: string; search?: string } = {},
+) {
+  const q = new URLSearchParams();
+  if (params.limit) q.set("limit", String(params.limit));
+  if (params.skip) q.set("skip", String(params.skip));
+  if (params.language) q.set("language", params.language);
+  if (params.bookId) q.set("book_id", params.bookId);
+  if (params.search) q.set("search", params.search);
+  return catalogueFetch<Paged<Author>>(`/api/v1/catalogue/authors?${q.toString()}`);
+}
+
+export async function listSeries(
+  params: { limit?: number; skip?: number; language?: string; bookId?: string } = {},
+) {
+  const q = new URLSearchParams();
+  if (params.limit) q.set("limit", String(params.limit));
+  if (params.skip) q.set("skip", String(params.skip));
+  if (params.language) q.set("language", params.language);
+  if (params.bookId) q.set("book_id", params.bookId);
+  return catalogueFetch<Paged<Series>>(`/api/v1/catalogue/series?${q.toString()}`);
+}
+
+export async function searchBooks(query: string, limit = 24) {
+  const q = new URLSearchParams({ q: query, limit: String(limit) });
+  return catalogueFetch<BookSearchResult>(`/api/v1/catalogue/books/search?${q.toString()}`, {
+    next: { revalidate: 60 },
+  });
 }
 
 export async function getSitemapBooks(params: { limit?: number; skip?: number; language?: string } = {}) {

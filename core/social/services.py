@@ -192,6 +192,32 @@ async def list_book_reviews(
     return list(rows), int(total)
 
 
+async def list_user_reviews(
+    session: AsyncSession,
+    user_id: int,
+    skip: int = 0,
+    limit: int = 20,
+) -> Tuple[list[BookReview], int]:
+    total = (
+        await session.execute(
+            select(func.count())
+            .select_from(BookReview)
+            .where(BookReview.user_id == user_id, BookReview.parent_review_id.is_(None))
+        )
+    ).scalar_one()
+
+    rows = (
+        await session.execute(
+            select(BookReview)
+            .where(BookReview.user_id == user_id, BookReview.parent_review_id.is_(None))
+            .order_by(BookReview.created_at.desc())
+            .offset(skip)
+            .limit(limit)
+        )
+    ).scalars().all()
+    return list(rows), int(total)
+
+
 async def list_review_replies(
     session: AsyncSession,
     parent_review_id: int,
@@ -324,6 +350,69 @@ async def list_my_shelves(
     return list(rows), int(total)
 
 
+async def list_public_shelves(
+    session: AsyncSession,
+    skip: int = 0,
+    limit: int = 20,
+) -> Tuple[list[Shelf], int]:
+    """List public shelves across all users (shelf visibility = public)."""
+    total = (
+        await session.execute(
+            select(func.count()).select_from(Shelf).where(Shelf.visibility == "public")
+        )
+    ).scalar_one()
+    rows = (
+        await session.execute(
+            select(Shelf)
+            .where(Shelf.visibility == "public")
+            .order_by(Shelf.created_at.desc())
+            .offset(skip)
+            .limit(limit)
+        )
+    ).scalars().all()
+    return list(rows), int(total)
+
+
+async def list_public_shelves_for_book(
+    session: AsyncSession,
+    isbn: str,
+    skip: int = 0,
+    limit: int = 20,
+) -> Tuple[list[Shelf], int]:
+    """List public shelves that contain a given ISBN."""
+    shelf_ids = (
+        await session.execute(
+            select(ShelfItem.shelf_id).where(ShelfItem.isbn == isbn)
+        )
+    ).scalars().all()
+    if not shelf_ids:
+        return [], 0
+    total = (
+        await session.execute(
+            select(func.count())
+            .select_from(Shelf)
+            .where(Shelf.id.in_(shelf_ids), Shelf.visibility == "public")
+        )
+    ).scalar_one()
+    rows = (
+        await session.execute(
+            select(Shelf)
+            .where(Shelf.id.in_(shelf_ids), Shelf.visibility == "public")
+            .order_by(Shelf.created_at.desc())
+            .offset(skip)
+            .limit(limit)
+        )
+    ).scalars().all()
+    return list(rows), int(total)
+
+
+async def get_shelf(session: AsyncSession, shelf_id: int) -> Shelf | None:
+    """Get a single shelf by ID (no ownership check)."""
+    return (
+        await session.execute(select(Shelf).where(Shelf.id == shelf_id))
+    ).scalar_one_or_none()
+
+
 async def update_shelf(
     session: AsyncSession,
     user_id: int,
@@ -400,7 +489,7 @@ async def add_shelf_item(
 
 async def list_shelf_items(
     session: AsyncSession,
-    user_id: int,
+    user_id: int | None,
     shelf_id: int,
     skip: int = 0,
     limit: int = 20,
@@ -447,7 +536,11 @@ async def remove_shelf_item(session: AsyncSession, user_id: int, shelf_id: int, 
     await session.commit()
 
 
-async def get_book_social_stats(session: AsyncSession, isbn: str) -> dict:
+async def get_book_social_stats(
+    session: AsyncSession,
+    isbn: str,
+    user_id: int | None = None,
+) -> dict:
     likes_count = (
         await session.execute(
             select(func.count()).select_from(BookLike).where(BookLike.isbn == isbn)
@@ -463,10 +556,29 @@ async def get_book_social_stats(session: AsyncSession, isbn: str) -> dict:
     ratings_count = int(rating_agg[0] or 0)
     avg_rating = float(rating_agg[1]) if rating_agg[1] is not None else None
 
+    liked_by_me = False
+    my_rating: float | None = None
+    if user_id is not None:
+        liked_by_me = (
+            await session.execute(
+                select(BookLike.id).where(BookLike.user_id == user_id, BookLike.isbn == isbn)
+            )
+        ).scalar_one_or_none() is not None
+        my_rating = (
+            await session.execute(
+                select(BookRating.rating).where(
+                    BookRating.user_id == user_id,
+                    BookRating.isbn == isbn,
+                )
+            )
+        ).scalar_one_or_none()
+
     return {
         "isbn": isbn,
         "likes_count": int(likes_count),
         "ratings_count": ratings_count,
         "avg_rating": avg_rating,
+        "liked_by_me": liked_by_me,
+        "my_rating": my_rating,
     }
 

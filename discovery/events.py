@@ -108,7 +108,7 @@ async def _consume(consumer: AIOKafkaConsumer) -> None:
 
 async def _index_by_ids(book_ids: list[str]) -> int:
     """Fetch books via gRPC, falling back to MongoDB, then embed them."""
-    ids = [str(book_id) for book_id in book_ids if str(book_id).strip()]
+    ids = list(dict.fromkeys(str(book_id) for book_id in book_ids if str(book_id).strip()))
     if not ids:
         return 0
 

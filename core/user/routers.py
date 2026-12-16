@@ -19,19 +19,55 @@ from ..follow.services import (
     get_following,
     is_following,
 )
-from ..security import get_current_user
+from ..security import get_current_user, get_optional_current_user
 from .schemas import (
-    FollowListResponse,
     FollowStatsResponse,
     ProfileResponse,
     ProfileUpdate,
     TokenRefreshRequest,
     TokenResponse,
+    UserSummaryListResponse,
 )
-from .services import get_or_create_profile, update_profile
+from .services import get_or_create_profile, get_profile_summaries, update_profile
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
+
+
+async def _profile_response(
+    session: AsyncSession,
+    auth_user: UserResponse,
+    viewer_id: int | None = None,
+    include_private: bool = False,
+) -> ProfileResponse:
+    """Compose auth identity, local profile fields and follow counts."""
+    profile = await get_or_create_profile(session, auth_user.id)
+    stats = await get_follow_stats(session, auth_user.id)
+
+    following = False
+    followed_by = False
+    if viewer_id is not None and viewer_id != auth_user.id:
+        following = await is_following(session, viewer_id, auth_user.id)
+        followed_by = await is_following(session, auth_user.id, viewer_id)
+
+    return ProfileResponse(
+        id=auth_user.id,
+        username=auth_user.username,
+        email=auth_user.email if include_private else "",
+        full_name=auth_user.full_name or "",
+        is_active=auth_user.is_active,
+        is_superuser=auth_user.is_superuser,
+        bio=profile.bio,
+        avatar_url=profile.profile_picture,
+        location=profile.location,
+        website=profile.website,
+        created_at=profile.created_at,
+        updated_at=profile.updated_at,
+        followers_count=stats["followers_count"],
+        following_count=stats["following_count"],
+        is_following=following,
+        is_followed_by=followed_by,
+    )
 
 
 @router.get("/me", response_model=ProfileResponse)
@@ -40,20 +76,11 @@ async def get_me(
     session: AsyncSession = Depends(get_session),
 ):
     """Get the current user's full profile (auth data + local profile data)."""
-    profile = await get_or_create_profile(session, current_user.id)
-    return ProfileResponse(
-        id=current_user.id,
-        username=current_user.username,
-        email=current_user.email,
-        full_name=current_user.full_name or "",
-        is_active=current_user.is_active,
-        is_superuser=current_user.is_superuser,
-        bio=profile.bio,
-        avatar_url=profile.profile_picture,
-        location=profile.location,
-        website=profile.website,
-        created_at=profile.created_at,
-        updated_at=profile.updated_at,
+    return await _profile_response(
+        session,
+        current_user,
+        viewer_id=current_user.id,
+        include_private=True,
     )
 
 
@@ -64,7 +91,7 @@ async def update_me(
     session: AsyncSession = Depends(get_session),
 ):
     """Update the current user's local profile (bio, avatar, ...)."""
-    profile = await update_profile(
+    await update_profile(
         session,
         current_user.id,
         data.bio,
@@ -72,19 +99,11 @@ async def update_me(
         data.location,
         data.website,
     )
-    return ProfileResponse(
-        id=current_user.id,
-        username=current_user.username,
-        email=current_user.email,
-        full_name=current_user.full_name or "",
-        is_active=current_user.is_active,
-        is_superuser=current_user.is_superuser,
-        bio=profile.bio,
-        avatar_url=profile.profile_picture,
-        location=profile.location,
-        website=profile.website,
-        created_at=profile.created_at,
-        updated_at=profile.updated_at,
+    return await _profile_response(
+        session,
+        current_user,
+        viewer_id=current_user.id,
+        include_private=True,
     )
 
 
@@ -103,28 +122,23 @@ async def refresh(data: TokenRefreshRequest, session: AsyncSession = Depends(get
 @router.get("/users/{username}", response_model=ProfileResponse)
 async def get_user_by_username_route(
     username: str,
-    _: UserResponse = Depends(get_current_user),
+    viewer: UserResponse | None = Depends(get_optional_current_user),
     session: AsyncSession = Depends(get_session),
 ):
-    """Fetch any user's profile by username (auth data + local profile data)."""
+    """Fetch a public profile by username.
+
+    Anonymous visitors can browse profiles; when a bearer token is supplied the
+    response also carries follow counts and the viewer's relationship flags.
+    """
     auth_user = await get_auth_user_by_username(session, username)
     if auth_user is None:
         raise HTTPException(status_code=404, detail="User not found")
 
-    profile = await get_or_create_profile(session, auth_user.id)
-    return ProfileResponse(
-        id=auth_user.id,
-        username=auth_user.username,
-        email=auth_user.email,
-        full_name=auth_user.full_name or "",
-        is_active=auth_user.is_active,
-        is_superuser=auth_user.is_superuser,
-        bio=profile.bio,
-        avatar_url=profile.profile_picture,
-        location=profile.location,
-        website=profile.website,
-        created_at=profile.created_at,
-        updated_at=profile.updated_at,
+    return await _profile_response(
+        session,
+        UserResponse.model_validate(auth_user),
+        viewer_id=viewer.id if viewer else None,
+        include_private=bool(viewer and viewer.id == auth_user.id),
     )
 
 
@@ -133,35 +147,60 @@ async def get_user_by_username_route(
 @router.get("/users/{user_id}/follow-stats", response_model=FollowStatsResponse)
 async def follow_stats(
     user_id: int,
-    _: UserResponse = Depends(get_current_user),
+    viewer: UserResponse | None = Depends(get_optional_current_user),
     session: AsyncSession = Depends(get_session),
 ):
     stats = await get_follow_stats(session, user_id)
-    return FollowStatsResponse(**stats)
+    following = False
+    followed_by = False
+    if viewer is not None and viewer.id != user_id:
+        following = await is_following(session, viewer.id, user_id)
+        followed_by = await is_following(session, user_id, viewer.id)
+    return FollowStatsResponse(
+        **stats,
+        is_following=following,
+        is_followed_by=followed_by,
+    )
 
 
-@router.get("/users/{user_id}/followers", response_model=FollowListResponse)
+@router.get("/users/{user_id}/followers", response_model=UserSummaryListResponse)
 async def list_followers(
     user_id: int,
     skip: int = Query(0, ge=0),
     limit: int = Query(20, ge=1, le=100),
-    _: UserResponse = Depends(get_current_user),
+    viewer: UserResponse | None = Depends(get_optional_current_user),
     session: AsyncSession = Depends(get_session),
 ):
     entries, total = await get_followers(session, user_id, skip=skip, limit=limit)
-    return FollowListResponse(user_ids=[entry.user_id for entry in entries], total=total)
+    summaries = await get_profile_summaries(
+        session,
+        [entry.user_id for entry in entries],
+        viewer_id=viewer.id if viewer else None,
+    )
+    return UserSummaryListResponse(
+        items=[summaries[entry.user_id] for entry in entries if entry.user_id in summaries],
+        total=total,
+    )
 
 
-@router.get("/users/{user_id}/following", response_model=FollowListResponse)
+@router.get("/users/{user_id}/following", response_model=UserSummaryListResponse)
 async def list_following(
     user_id: int,
     skip: int = Query(0, ge=0),
     limit: int = Query(20, ge=1, le=100),
-    _: UserResponse = Depends(get_current_user),
+    viewer: UserResponse | None = Depends(get_optional_current_user),
     session: AsyncSession = Depends(get_session),
 ):
     entries, total = await get_following(session, user_id, skip=skip, limit=limit)
-    return FollowListResponse(user_ids=[entry.user_id for entry in entries], total=total)
+    summaries = await get_profile_summaries(
+        session,
+        [entry.user_id for entry in entries],
+        viewer_id=viewer.id if viewer else None,
+    )
+    return UserSummaryListResponse(
+        items=[summaries[entry.user_id] for entry in entries if entry.user_id in summaries],
+        total=total,
+    )
 
 
 @router.get("/users/{user_id}/is-following/{followee_id}")

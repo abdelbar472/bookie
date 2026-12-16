@@ -16,7 +16,7 @@ class BookLike(SQLModel, table=True):
 
     id: Optional[int] = Field(default=None, primary_key=True)
     user_id: int = Field(index=True)
-    isbn: str = Field(index=True, max_length=20)
+    isbn: str = Field(index=True, max_length=120)
     created_at: datetime = Field(default_factory=utc_now)
 
 
@@ -28,7 +28,7 @@ class BookRating(SQLModel, table=True):
 
     id: Optional[int] = Field(default=None, primary_key=True)
     user_id: int = Field(index=True)
-    isbn: str = Field(index=True, max_length=20)
+    isbn: str = Field(index=True, max_length=120)
     rating: float = Field(ge=0.5, le=5.0)
     created_at: datetime = Field(default_factory=utc_now)
     updated_at: datetime = Field(default_factory=utc_now)
@@ -39,7 +39,7 @@ class BookReview(SQLModel, table=True):
 
     id: Optional[int] = Field(default=None, primary_key=True)
     user_id: int = Field(index=True)
-    isbn: str = Field(index=True, max_length=20)
+    isbn: str = Field(index=True, max_length=120)
     parent_review_id: Optional[int] = Field(default=None, foreign_key="book_reviews.id", index=True)
     title: str = Field(max_length=200)
     content: str = Field(max_length=4000)
@@ -81,6 +81,6 @@ class ShelfItem(SQLModel, table=True):
 
     id: Optional[int] = Field(default=None, primary_key=True)
     shelf_id: int = Field(foreign_key="shelves.id", index=True)
-    isbn: str = Field(index=True, max_length=20)
+    isbn: str = Field(index=True, max_length=120)
     position: int = Field(default=1, ge=1)
     created_at: datetime = Field(default_factory=utc_now)

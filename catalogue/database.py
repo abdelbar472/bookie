@@ -58,6 +58,7 @@ async def ensure_indexes() -> None:
         books_collection.create_index("search_text", name="books_search_text"),
         books_collection.create_index("isbn13", name="books_isbn13"),
         books_collection.create_index("isbn10", name="books_isbn10"),
+        books_collection.create_index("slug", name="books_slug", unique=True, sparse=True),
         books_collection.create_index(
             "series.normalized_name", name="books_series_normalized_name"
         ),

@@ -1,14 +1,17 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ..auth import schemas as auth_schemas
 from ..database import get_session
 from ..integrations import assert_book_exists, get_book_details, track_interaction
-from ..security import get_current_user_id
+from ..security import get_current_user_id, get_optional_current_user
+from ..user.services import get_profile_summaries
 from .schemas import (
     BookSocialStatsResponse,
     LikeResponse,
     RatingResponse,
     RatingUpsertRequest,
+    ReviewAuthor,
     ReviewCreateRequest,
     ReviewLikeResponse,
     ReviewListResponse,
@@ -38,6 +41,10 @@ from .services import (
     like_review,
     list_book_reviews,
     list_my_shelves,
+    get_shelf,
+    list_public_shelves,
+    list_public_shelves_for_book,
+    list_user_reviews,
     list_review_replies,
     list_shelf_items,
     remove_shelf_item,
@@ -51,10 +58,26 @@ from .services import (
 router = APIRouter(prefix="/social", tags=["social"])
 
 
-def _review_payload(items, metrics: dict[int, dict[str, int]]) -> list[ReviewResponse]:
+async def _review_payload(
+    session: AsyncSession,
+    items,
+    metrics: dict[int, dict[str, int]],
+) -> list[ReviewResponse]:
+    summaries = await get_profile_summaries(session, [item.user_id for item in items])
     payload: list[ReviewResponse] = []
     for item in items:
         counters = metrics.get(item.id or -1, {"likes_count": 0, "replies_count": 0})
+        summary = summaries.get(item.user_id)
+        author = (
+            ReviewAuthor(
+                id=summary.id,
+                username=summary.username,
+                full_name=summary.full_name,
+                avatar_url=summary.avatar_url,
+            )
+            if summary
+            else None
+        )
         payload.append(
             ReviewResponse(
                 id=item.id,
@@ -65,6 +88,7 @@ def _review_payload(items, metrics: dict[int, dict[str, int]]) -> list[ReviewRes
                 content=item.content,
                 likes_count=counters["likes_count"],
                 replies_count=counters["replies_count"],
+                author=author,
                 created_at=item.created_at,
                 updated_at=item.updated_at,
             )
@@ -146,10 +170,10 @@ async def get_my_rating_route(
 @router.get("/books/{isbn}/stats", response_model=BookSocialStatsResponse)
 async def get_book_stats_route(
     isbn: str,
-    _: int = Depends(get_current_user_id),
+    current_user_id: int = Depends(get_current_user_id),
     session: AsyncSession = Depends(get_session),
 ):
-    return await get_book_social_stats(session, isbn)
+    return await get_book_social_stats(session, isbn, current_user_id)
 
 
 @router.post("/reviews", response_model=ReviewResponse, status_code=status.HTTP_201_CREATED)
@@ -179,18 +203,7 @@ async def create_review_route(
         value=1.0,
     )
 
-    return ReviewResponse(
-        id=row.id,
-        user_id=row.user_id,
-        isbn=row.isbn,
-        parent_review_id=row.parent_review_id,
-        title=row.title,
-        content=row.content,
-        likes_count=0,
-        replies_count=0,
-        created_at=row.created_at,
-        updated_at=row.updated_at,
-    )
+    return (await _review_payload(session, [row], {}))[0]
 
 
 @router.post("/reviews/{review_id}/replies", response_model=ReviewResponse, status_code=status.HTTP_201_CREATED)
@@ -211,18 +224,7 @@ async def create_review_reply_route(
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
 
-    return ReviewResponse(
-        id=row.id,
-        user_id=row.user_id,
-        isbn=row.isbn,
-        parent_review_id=row.parent_review_id,
-        title=row.title,
-        content=row.content,
-        likes_count=0,
-        replies_count=0,
-        created_at=row.created_at,
-        updated_at=row.updated_at,
-    )
+    return (await _review_payload(session, [row], {}))[0]
 
 
 @router.patch("/reviews/{review_id}", response_model=ReviewResponse)
@@ -249,7 +251,7 @@ async def update_review_route(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc))
 
     metrics = await get_review_metrics(session, [row.id])
-    return _review_payload([row], metrics)[0]
+    return (await _review_payload(session, [row], metrics))[0]
 
 
 @router.delete("/reviews/{review_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -300,7 +302,25 @@ async def list_reviews_route(
 ):
     items, total = await list_book_reviews(session, isbn, skip=skip, limit=limit)
     metrics = await get_review_metrics(session, [item.id for item in items if item.id is not None])
-    return ReviewListResponse(items=_review_payload(items, metrics), total=total)
+    return ReviewListResponse(
+        items=await _review_payload(session, items, metrics),
+        total=total,
+    )
+
+
+@router.get("/reviews/me", response_model=ReviewListResponse)
+async def list_my_reviews_route(
+    skip: int = Query(0, ge=0),
+    limit: int = Query(20, ge=1, le=100),
+    current_user_id: int = Depends(get_current_user_id),
+    session: AsyncSession = Depends(get_session),
+):
+    items, total = await list_user_reviews(session, current_user_id, skip=skip, limit=limit)
+    metrics = await get_review_metrics(session, [item.id for item in items if item.id is not None])
+    return ReviewListResponse(
+        items=await _review_payload(session, items, metrics),
+        total=total,
+    )
 
 
 @router.get("/reviews/{review_id}/replies", response_model=ReviewListResponse)
@@ -317,7 +337,10 @@ async def list_review_replies_route(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
 
     metrics = await get_review_metrics(session, [item.id for item in items if item.id is not None])
-    return ReviewListResponse(items=_review_payload(items, metrics), total=total)
+    return ReviewListResponse(
+        items=await _review_payload(session, items, metrics),
+        total=total,
+    )
 
 
 @router.post("/shelves", response_model=ShelfResponse, status_code=status.HTTP_201_CREATED)
@@ -341,6 +364,55 @@ async def list_my_shelves_route(
 ):
     items, _ = await list_my_shelves(session, current_user_id, skip=skip, limit=limit)
     return items
+
+
+@router.get("/shelves/public", response_model=list[ShelfResponse])
+async def list_public_shelves_route(
+    skip: int = Query(0, ge=0),
+    limit: int = Query(20, ge=1, le=100),
+    session: AsyncSession = Depends(get_session),
+):
+    items, _ = await list_public_shelves(session, skip=skip, limit=limit)
+    return items
+
+
+@router.get("/books/{isbn}/shelves/public", response_model=list[ShelfResponse])
+async def list_public_shelves_for_book_route(
+    isbn: str,
+    skip: int = Query(0, ge=0),
+    limit: int = Query(20, ge=1, le=100),
+    session: AsyncSession = Depends(get_session),
+):
+    items, _ = await list_public_shelves_for_book(session, isbn, skip=skip, limit=limit)
+    return items
+
+
+@router.get("/users/{user_id}/shelves", response_model=list[ShelfResponse])
+async def list_user_shelves_route(
+    user_id: int,
+    current_user: auth_schemas.UserResponse | None = Depends(get_optional_current_user),
+    session: AsyncSession = Depends(get_session),
+):
+    items, _ = await list_my_shelves(session, user_id)
+    if current_user and current_user.id == user_id:
+        return items
+    return [s for s in items if s.visibility == "public"]
+
+
+@router.get("/shelves/{shelf_id}", response_model=ShelfResponse)
+async def get_shelf_route(
+    shelf_id: int,
+    current_user: auth_schemas.UserResponse | None = Depends(get_optional_current_user),
+    session: AsyncSession = Depends(get_session),
+):
+    shelf = await get_shelf(session, shelf_id)
+    if not shelf:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Shelf not found")
+    if shelf.visibility != "public" and (
+        not current_user or current_user.id != shelf.user_id
+    ):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Shelf is private")
+    return shelf
 
 
 @router.patch("/shelves/{shelf_id}", response_model=ShelfResponse)
@@ -442,9 +514,10 @@ async def list_shelf_books_route(
     shelf_id: int,
     skip: int = Query(0, ge=0),
     limit: int = Query(20, ge=1, le=100),
-    current_user_id: int = Depends(get_current_user_id),
+    current_user: auth_schemas.UserResponse | None = Depends(get_optional_current_user),
     session: AsyncSession = Depends(get_session),
 ):
+    current_user_id = current_user.id if current_user else None
     try:
         items, total = await list_shelf_items(session, current_user_id, shelf_id, skip=skip, limit=limit)
     except ValueError as exc:

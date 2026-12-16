@@ -11,7 +11,7 @@ const ThemeContext = createContext<{
 } | undefined>(undefined);
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setTheme] = useState<Theme>("system");
+  const [theme, setTheme] = useState<Theme>("light");
   const [resolvedTheme, setResolvedTheme] = useState<"light" | "dark">("light");
 
   useEffect(() => {
@@ -21,18 +21,33 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const root = window.document.documentElement;
-    const resolved =
-      theme === "system"
-        ? window.matchMedia("(prefers-color-scheme: dark)").matches
-          ? "dark"
-          : "light"
-        : theme;
-    setResolvedTheme(resolved);
-    root.setAttribute("data-theme", resolved);
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+
+    const apply = () => {
+      const resolved = theme === "system" ? (media.matches ? "dark" : "light") : theme;
+      setResolvedTheme(resolved);
+      root.setAttribute("data-theme", resolved);
+    };
+
+    apply();
+
+    if (theme === "system") {
+      media.addEventListener("change", apply);
+      return () => media.removeEventListener("change", apply);
+    }
   }, [theme]);
 
+  const updateTheme = (next: Theme) => {
+    setTheme(next);
+    try {
+      window.localStorage.setItem("bookie-theme", next);
+    } catch {
+      // ignore storage failures (private mode)
+    }
+  };
+
   return (
-    <ThemeContext.Provider value={{ theme, resolvedTheme, setTheme }}>
+    <ThemeContext.Provider value={{ theme, resolvedTheme, setTheme: updateTheme }}>
       {children}
     </ThemeContext.Provider>
   );

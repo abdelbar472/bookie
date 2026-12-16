@@ -27,6 +27,22 @@ class ProfileResponse(BaseModel):
     website: Optional[str] = None
     created_at: datetime
     updated_at: datetime
+    followers_count: int = 0
+    following_count: int = 0
+    is_following: bool = False
+    is_followed_by: bool = False
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class UserSummary(BaseModel):
+    """Compact public identity used in follow lists and review bylines."""
+    id: int
+    username: str
+    full_name: str = ""
+    bio: Optional[str] = None
+    avatar_url: Optional[str] = None
+    is_following: bool = False
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -49,14 +65,16 @@ class TokenResponse(BaseModel):
 
 
 class FollowStatsResponse(BaseModel):
-    """Follower / following counts for a user."""
+    """Follower / following counts plus the viewer's relationship state."""
     user_id: int
     followers_count: int
     following_count: int
+    is_following: bool = False
+    is_followed_by: bool = False
 
 
-class FollowListResponse(BaseModel):
-    """Paginated list of user_ids."""
-    user_ids: List[int]
+class UserSummaryListResponse(BaseModel):
+    """Paginated list of public user summaries."""
+    items: List[UserSummary]
     total: int
 

@@ -56,18 +56,23 @@ async def _call(rpc: Any, description: str) -> Any | None:
         return None
 
 
-async def assert_book_exists(isbn: str) -> None:
-    """Validate an ISBN with the Book service (no-op when gateway disabled)."""
+async def assert_book_exists(book_ref: str) -> None:
+    """Validate an ISBN, book id, or slug with the Book service.
+
+    The remote boundary still uses the ``GetBook(isbn=...)`` message for
+    compatibility, but the catalogue resolves ids and slugs too, which lets
+    social interactions work for books without an ISBN.
+    """
     if not settings.EXTERNAL_SERVICES_ENABLED:
-        logger.debug("Book gateway disabled – accepting ISBN %s", isbn)
+        logger.debug("Book gateway disabled – accepting book ref %s", book_ref)
         return
 
     stub, pb2 = _get_book_client()
-    response = await _call(stub.GetBook(pb2.GetBookRequest(isbn=isbn)), "Book.GetBook")
+    response = await _call(stub.GetBook(pb2.GetBookRequest(isbn=book_ref)), "Book.GetBook")
     if response is None:
-        raise ValueError(f"Could not verify book {isbn} with Book service")
+        raise ValueError(f"Could not verify book {book_ref} with Book service")
     if not response.HasField("book") or not response.book.isbn:
-        raise ValueError(f"Book with ISBN {isbn} not found")
+        raise ValueError(f"Book {book_ref} not found")
 
 
 async def get_book_details(isbn: str) -> dict[str, Any]:

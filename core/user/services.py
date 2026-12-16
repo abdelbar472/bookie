@@ -1,11 +1,14 @@
 from datetime import datetime, timezone
-from typing import Optional
+from typing import Iterable, Optional
 import logging
 
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
+from ..auth.models import User
+from ..follow.models import Follow
 from .models import UserProfile
+from .schemas import UserSummary
 
 logger = logging.getLogger(__name__)
 
@@ -48,3 +51,55 @@ async def update_profile(
     await session.commit()
     await session.refresh(profile)
     return profile
+
+
+async def get_profile_summaries(
+    session: AsyncSession,
+    user_ids: Iterable[int],
+    viewer_id: Optional[int] = None,
+) -> dict[int, UserSummary]:
+    """Return public identity cards for *user_ids*, keyed by user id.
+
+    Missing users are simply omitted, which keeps follow lists and review
+    bylines robust even if an account was removed out-of-band.
+    """
+    ids = sorted({int(uid) for uid in user_ids})
+    if not ids:
+        return {}
+
+    users = (
+        await session.execute(select(User).where(User.id.in_(ids)))
+    ).scalars().all()
+    profiles = (
+        await session.execute(select(UserProfile).where(UserProfile.user_id.in_(ids)))
+    ).scalars().all()
+    profile_map = {profile.user_id: profile for profile in profiles}
+
+    followed_ids: set[int] = set()
+    if viewer_id is not None:
+        followed_ids = {
+            int(followee_id)
+            for followee_id in (
+                await session.execute(
+                    select(Follow.followee_id).where(
+                        Follow.follower_id == viewer_id,
+                        Follow.followee_id.in_(ids),
+                    )
+                )
+            ).scalars().all()
+        }
+
+    summaries: dict[int, UserSummary] = {}
+    for user in users:
+        if user.id is None:
+            continue
+        profile = profile_map.get(user.id)
+        summaries[user.id] = UserSummary(
+            id=user.id,
+            username=user.username,
+            full_name=user.full_name or "",
+            bio=profile.bio if profile else None,
+            avatar_url=profile.profile_picture if profile else None,
+            is_following=user.id in followed_ids,
+        )
+    return summaries

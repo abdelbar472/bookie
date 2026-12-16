@@ -6,6 +6,7 @@ from motor.motor_asyncio import AsyncIOMotorDatabase
 from .. import services
 from ..config import settings
 from ..database import require_database
+from ..rate_limit import ingest_limiter, search_limiter
 from ..schemas import (
     BookListResponse,
     BookOut,
@@ -13,6 +14,7 @@ from ..schemas import (
     IngestRequest,
     IngestResponse,
 )
+from fastapi import HTTPException, Request
 
 router = APIRouter(prefix="/books", tags=["catalogue-books"])
 
@@ -29,20 +31,36 @@ async def list_books(
 
 @router.get("/search", response_model=BookSearchResponse)
 async def search_books(
+    request: Request,
     q: str = Query(..., min_length=1),
     limit: int = Query(settings.DEFAULT_SEARCH_LIMIT, ge=1, le=settings.MAX_SEARCH_LIMIT),
     db: AsyncIOMotorDatabase = Depends(require_database),
 ):
     """Search all external sources, store the results, then search MongoDB."""
+    client_ip = request.client.host if request.client else "unknown"
+    key = f"search:{client_ip}"
+    if not search_limiter.allow(key):
+        raise HTTPException(
+            status_code=429,
+            detail="Rate limit exceeded. Try again later.",
+        )
     return await services.search_books(db, q, limit)
 
 
 @router.post("/ingest", response_model=IngestResponse)
 async def ingest_books(
+    request: Request,
     payload: IngestRequest,
     db: AsyncIOMotorDatabase = Depends(require_database),
 ):
     """Fetch books for a query and upsert them into MongoDB."""
+    client_ip = request.client.host if request.client else "unknown"
+    key = f"ingest:{client_ip}"
+    if not ingest_limiter.allow(key):
+        raise HTTPException(
+            status_code=429,
+            detail="Rate limit exceeded. Try again later.",
+        )
     return await services.ingest_books(db, payload.query, payload.limit)
 
 

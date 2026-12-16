@@ -75,7 +75,9 @@ class BookService(book_v4_pb2_grpc.BookServiceServicer):
 
     async def GetBook(self, request: Any, context: Any) -> Any:
         try:
-            book = await services.get_book_by_isbn(database, request.isbn)
+            # Accept ISBN, stable book id, or SEO slug so social writes work
+            # for titles without an ISBN as well.
+            book = await services.get_book(database, request.isbn)
         except Exception as exc:
             logger.warning("gRPC GetBook failed: %s", exc)
             await context.abort(grpc.StatusCode.UNAVAILABLE, "MongoDB unavailable")

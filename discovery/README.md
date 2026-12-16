@@ -64,7 +64,7 @@ curl -X POST http://127.0.0.1:8002/api/v1/discovery/vectors/books/reindex \
   -d '{"limit": 5000}'
 
 # Semantic search (Arabic)
-curl "http://127.0.0.1:8002/api/v1/discovery/vectors/books/search?q=%D8%A7%D9%84%D8%AE%D9%8A%D9%85%D9%8A%D8%A7%D8%A1&limit=5"
+curl "http://127.0.0.1:8002/api/v1/discovery/vectors/books/search?q=%D8%A7%D9%84%D8%AE%D9%8A%D9%85%D9%8A%D8%A1&limit=5"
 
 # Create user vector
 curl -X POST http://127.0.0.1:8002/api/v1/discovery/vectors/users \
@@ -142,8 +142,9 @@ Qdrant point IDs are deterministic UUIDs derived from book/user IDs, so re-index
 
 ## Postman
 
-<<<<<<< HEAD
-Import `Bookiev2-Discovery.postman_collection.json` from the repo root.
+Import `postman/discovery/Bookiev2-Discovery.postman_collection.json`.
+It contains flat, ready-to-run requests (no folders or scripts) pointed at
+`http://127.0.0.1:8002`.
 
 ---
 
@@ -154,8 +155,3 @@ Import `Bookiev2-Discovery.postman_collection.json` from the repo root.
 - The first startup downloads the embedding model (can take a minute).
 - Set `OPENAI_API_KEY` only if you want generative RAG answers; otherwise the service stays fully local.
 - Make sure the gRPC port (`50056`) and Catalogue’s gRPC port are reachable inside your network.
-=======
-Import `postman/discovery/Bookiev2-Discovery.postman_collection.json`.
-It contains flat, ready-to-run requests (no folders or scripts) pointed at
-`http://127.0.0.1:8002`.
->>>>>>> dd40a1a (cleaing)

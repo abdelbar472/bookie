@@ -18,6 +18,7 @@ from qdrant_client import AsyncQdrantClient
 from qdrant_client.http import models
 
 from .config import settings
+from .circuit_breaker import openai_breaker, CircuitBreakerOpenError
 
 logger = logging.getLogger(__name__)
 
@@ -153,9 +154,21 @@ async def upsert_book_docs(docs: list[dict[str, Any]]) -> dict[str, Any]:
     if not docs:
         return _index_stats(0)
 
+    # Deduplicate by book_id to avoid upserting the same book multiple times.
+    seen_ids: set[str] = set()
+    unique_docs: list[dict[str, Any]] = []
+    for doc in docs:
+        book_id = str(doc.get("_id") or doc.get("id") or "")
+        if book_id and book_id not in seen_ids:
+            seen_ids.add(book_id)
+            unique_docs.append(doc)
+
+    if not unique_docs:
+        return _index_stats(0)
+
     client = get_qdrant_client()
     indexed = 0
-    for chunk in _chunks(docs, max(1, settings.EMBEDDING_BATCH_SIZE)):
+    for chunk in _chunks(unique_docs, max(1, settings.EMBEDDING_BATCH_SIZE)):
         texts = [text_for_book(doc) for doc in chunk]
         vectors = await embed_texts(texts)
         points = []
@@ -265,9 +278,8 @@ async def upsert_user_vector(
     parts = [profile_text.strip(), *(text_for_book(doc) for doc in docs)]
     text = " | ".join(part for part in parts if part)
     if not text:
-        raise HTTPException(
-            status_code=400,
-            detail="Provide profile_text or at least one known liked_book_ids value.",
+        raise ValueError(
+            "Provide profile_text or at least one known liked_book_ids value."
         )
 
     vector = (await embed_texts([text]))[0]
@@ -301,7 +313,7 @@ async def recommend_books(user_id: str, limit: int = 5) -> list[dict[str, Any]]:
         with_vectors=True,
     )
     if not user_records:
-        raise HTTPException(status_code=404, detail=f"User vector not found: {user_id}")
+        raise ValueError(f"User vector not found: {user_id}")
 
     record = user_records[0]
     vector = record.vector
@@ -377,18 +389,24 @@ async def answer_rag(question: str, limit: int = 5) -> dict[str, Any]:
                 },
             ],
         }
-        async with httpx.AsyncClient(timeout=60) as http:
-            response = await http.post(
-                "https://api.openai.com/v1/chat/completions",
-                headers={"Authorization": f"Bearer {settings.OPENAI_API_KEY}"},
-                json=payload,
-            )
-        if response.status_code != 200:
+        async def _call_openai() -> str:
+            async with httpx.AsyncClient(timeout=60) as http:
+                response = await http.post(
+                    "https://api.openai.com/v1/chat/completions",
+                    headers={"Authorization": f"Bearer {settings.OPENAI_API_KEY}"},
+                    json=payload,
+                )
+            if response.status_code != 200:
+                raise Exception(f"OpenAI returned HTTP {response.status_code}: {response.text[:300]}")
+            return response.json()["choices"][0]["message"]["content"]
+
+        try:
+            answer = await openai_breaker.call_async(_call_openai)
+        except CircuitBreakerOpenError:
             raise HTTPException(
-                status_code=502,
-                detail=f"OpenAI returned HTTP {response.status_code}: {response.text[:300]}",
+                status_code=503,
+                detail="OpenAI service is temporarily unavailable. Please try again later.",
             )
-        answer = response.json()["choices"][0]["message"]["content"]
         mode_used = "openai"
     else:
         lines = [

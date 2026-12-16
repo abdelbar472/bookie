@@ -12,7 +12,7 @@ from typing import Any
 from . import catalogue_client
 from .config import settings
 from .database import database
-from .vector import get_qdrant_client, point_id, upsert_user_vector
+from .vector import get_qdrant_client, ping_qdrant, point_id, upsert_user_vector
 
 logger = logging.getLogger(__name__)
 
@@ -41,10 +41,26 @@ async def update_user_from_interaction(
     value: float = 0.0,
     profile_text: str = "",
 ) -> dict[str, Any]:
-    """Apply one interaction to a user's Qdrant profile vector."""
+    """Apply one interaction to a user's Qdrant profile vector.
+
+    Returns a result dict. If Qdrant is unavailable, returns a dict with
+    ``indexed=False`` so callers can degrade gracefully instead of crashing.
+    """
     uid = str(user_id or "").strip()
     if not uid:
         raise ValueError("user_id is required")
+
+    qdrant_ok = await ping_qdrant()
+    if not qdrant_ok:
+        logger.warning("Qdrant unavailable; skipping interaction for user %s", uid)
+        return {
+            "user_id": uid,
+            "books_used": 0,
+            "indexed": False,
+            "resolved_book_id": "",
+            "liked_book_ids": [],
+            "qdrant_unavailable": True,
+        }
 
     records = await get_qdrant_client().retrieve(
         collection_name=settings.QDRANT_USERS_COLLECTION,

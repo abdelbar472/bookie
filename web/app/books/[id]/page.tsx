@@ -1,7 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getBook } from "@/lib/catalogue";
+import { getBook, listAuthors, listSeries } from "@/lib/catalogue";
+import type { Shelf } from "@/lib/social";
+import { BookCover } from "@/components/book-card";
+import BookInteractions from "@/components/book-interactions";
+import { EditionBadge } from "@/components/edition-badge";
+import { QuoteEditor } from "@/components/quote-editor";
+import { ReadingProgressTracker } from "@/components/reading-progress-tracker";
+import { Recommendations } from "@/components/recommendations";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -38,10 +45,65 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   }
 }
 
+function formatDate(value?: string | null) {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return new Intl.DateTimeFormat("en", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  }).format(date);
+}
+
 export default async function BookPage({ params }: Props) {
   const { id } = await params;
   const book = await getBook(id).catch(() => null);
   if (!book) notFound();
+
+  const [bookAuthors, bookSeries, publicShelves] = await Promise.all([
+    listAuthors({ limit: 10, bookId: book.id }).catch(() => ({
+      total: 0,
+      skip: 0,
+      limit: 10,
+      items: [],
+    })),
+    listSeries({ limit: 10, bookId: book.id }).catch(() => ({
+      total: 0,
+      skip: 0,
+      limit: 10,
+      items: [],
+    })),
+    (async () => {
+      const isbn = book.isbn13 || book.isbn10 || book.id;
+      try {
+        const res = await fetch(
+          `${process.env.CORE_API_URL || "http://127.0.0.1:8000"}/api/v1/social/books/${encodeURIComponent(isbn)}/shelves/public`,
+          { cache: "no-store" },
+        );
+        if (res.ok) return (await res.json()) as Shelf[];
+      } catch {}
+      return [] as Shelf[];
+    })(),
+  ]);
+  const authorByName = new Map(
+    bookAuthors.items.map((author) => [author.name.toLowerCase(), author] as const),
+  );
+  // Fallback: resolve author names not matched by bookId
+  const unresolved = (book.authors || []).filter((name) => !authorByName.has(name.toLowerCase()));
+  if (unresolved.length > 0) {
+    const lookups = await Promise.all(
+      unresolved.map((name) =>
+        listAuthors({ limit: 5, search: name }).catch(() => ({ total: 0, skip: 0, limit: 5, items: [] })),
+      ),
+    );
+    for (const res of lookups) {
+      for (const a of res.items) {
+        authorByName.set(a.name.toLowerCase(), a);
+      }
+    }
+  }
+  const matchedSeries = bookSeries.items[0];
 
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/$/, "");
   const bookUrl = `${siteUrl}/books/${encodeURIComponent(book.slug || book.id)}`;
@@ -58,40 +120,202 @@ export default async function BookPage({ params }: Props) {
     url: bookUrl,
   };
 
+  const added = formatDate(book.created_at);
+
   return (
-    <div className="detail">
-      <div>
-        {book.cover_url ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img className="cover" src={book.cover_url} alt={book.title} />
-        ) : (
-          <div className="cover" />
-        )}
+    <div className="detail-page">
+      {book.cover_url ? (
+        <div
+          className="detail-backdrop"
+          aria-hidden="true"
+          style={{ backgroundImage: `url(${book.cover_url})` }}
+        />
+      ) : null}
+
+      <nav className="breadcrumb" aria-label="Breadcrumb">
+        <Link href="/">Home</Link>
+        <span className="sep">/</span>
+        <Link href="/books">Books</Link>
+        <span className="sep">/</span>
+        <span>{book.title}</span>
+      </nav>
+
+      <div className="detail-grid">
+        <div className="detail-cover">
+          <BookCover book={book} />
+        </div>
+
+        <div className="detail-body">
+          <div className="detail-badges">
+            <span className="pill">{book.language === "ar" ? "العربية" : "English"}</span>
+            {book.published_year ? <span className="pill">{book.published_year}</span> : null}
+            <EditionBadge isbn={book.isbn13 || book.isbn10 || book.id} />
+            {book.subjects?.length ? (
+              <span className="pill">
+                {book.subjects.length} {book.subjects.length === 1 ? "subject" : "subjects"}
+              </span>
+            ) : null}
+          </div>
+
+          <h1 className="detail-title">{book.title}</h1>
+          <p className="detail-authors">
+            {book.authors?.length
+              ? book.authors.map((name, index) => {
+                  const author = authorByName.get(name.toLowerCase());
+                  const href = author
+                    ? `/authors/${encodeURIComponent(author.slug || author.id)}`
+                    : `/authors/${encodeURIComponent(name)}`;
+                  return (
+                    <span key={`${name}-${index}`}>
+                      {index > 0 ? ", " : ""}
+                      <Link href={href} className="author-link">
+                        {name}
+                      </Link>
+                    </span>
+                  );
+                })
+              : "Unknown author"}
+          </p>
+          {matchedSeries ? (
+            <p className="detail-authors">
+              Series:{" "}
+              <Link
+                href={`/series/${encodeURIComponent(matchedSeries.slug || matchedSeries.id)}`}
+              >
+                {matchedSeries.name}
+              </Link>
+            </p>
+          ) : book.series?.name ? (
+            <p className="detail-authors">Series: {book.series.name}</p>
+          ) : null}
+
+          <div className="detail-actions">
+            <Link
+              href={`/books/${encodeURIComponent(book.slug || book.id)}/similar`}
+              className="btn"
+            >
+              Books like this →
+            </Link>
+            <a href="#book-interactions" className="btn secondary">
+              Rate &amp; review
+            </a>
+            <Link href="/books" className="btn secondary">
+              Browse catalogue
+            </Link>
+          </div>
+
+          <section className="panel">
+            <h2 className="panel-title">About this book</h2>
+            <p className="prose">
+              {book.description || "No description is available for this title yet."}
+            </p>
+          </section>
+
+          {book.subjects?.length ? (
+            <section className="panel">
+              <h2 className="panel-title">Subjects</h2>
+              <div className="chip-list">
+                {book.subjects.slice(0, 12).map((subject) => (
+                  <Link
+                    key={subject}
+                    href={`/books?search=${encodeURIComponent(subject)}`}
+                    className="chip"
+                  >
+                    {subject}
+                  </Link>
+                ))}
+              </div>
+            </section>
+          ) : null}
+
+          <section className="panel">
+            <h2 className="panel-title">Details</h2>
+            <div className="meta-grid">
+              <div className="meta-item">
+                <span className="meta-label">Language</span>
+                <span className="meta-value">
+                  {book.language === "ar" ? "Arabic" : "English"}
+                </span>
+              </div>
+              {book.published_year ? (
+                <div className="meta-item">
+                  <span className="meta-label">Published</span>
+                  <span className="meta-value">{book.published_year}</span>
+                </div>
+              ) : null}
+              {book.isbn13 ? (
+                <div className="meta-item">
+                  <span className="meta-label">ISBN-13</span>
+                  <span className="meta-value">{book.isbn13}</span>
+                </div>
+              ) : null}
+              {book.isbn10 ? (
+                <div className="meta-item">
+                  <span className="meta-label">ISBN-10</span>
+                  <span className="meta-value">{book.isbn10}</span>
+                </div>
+              ) : null}
+              {added ? (
+                <div className="meta-item">
+                  <span className="meta-label">Added</span>
+                  <span className="meta-value">{added}</span>
+                </div>
+              ) : null}
+            </div>
+          </section>
+
+          {publicShelves.length > 0 ? (
+            <section className="panel">
+              <h2 className="panel-title">Public shelves</h2>
+              <p className="section-sub">
+                Other readers have added this book to {publicShelves.length} public shelf{
+                  publicShelves.length === 1 ? "" : "s"
+                }.
+              </p>
+              <div className="book-grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))" }}>
+                {publicShelves.map((shelf) => (
+                  <a
+                    key={shelf.id}
+                    href={`/shelves/${shelf.id}`}
+                    className="book-card"
+                    aria-label={shelf.name}
+                  >
+                    <div className="book-info">
+                      <h3 className="book-title">{shelf.name}</h3>
+                      <span className="book-author">
+                        {shelf.visibility === "public" ? "Public" : "Private"}
+                      </span>
+                    </div>
+                  </a>
+                ))}
+              </div>
+            </section>
+          ) : null}
+
+          <ReadingProgressTracker isbn={book.isbn13 || book.isbn10 || book.id} />
+
+          <BookInteractions
+            bookRef={book.isbn13 || book.isbn10 || book.id}
+            bookTitle={book.title}
+          />
+
+          <QuoteEditor isbn={book.isbn13 || book.isbn10 || book.id} />
+
+          <Recommendations
+            isbn={book.isbn13 || book.isbn10 || book.id}
+            title={book.title}
+          />
+
+          {book.url ? (
+            <p style={{ marginTop: 18 }}>
+              <a href={book.url} target="_blank" rel="noreferrer" className="section-link">
+                View original source →
+              </a>
+            </p>
+          ) : null}
+        </div>
       </div>
-      <div>
-        <p className="meta">
-          <span className="pill">{book.language === "ar" ? "Arabic" : "English"}</span>
-          {book.published_year ? <span className="pill">{book.published_year}</span> : null}
-        </p>
-        <h1>{book.title}</h1>
-        <p className="muted">{book.authors?.length ? book.authors.join(", ") : "Unknown author"}</p>
-        <p
-          className="description"
-          style={{ maxHeight: book.description && book.description.length > 300 ? 200 : "auto", overflow: "hidden", position: "relative" }}
-        >
-          {book.description ? book.description : "No description available."}
-        </p>
-        <p className="meta">
-          {book.isbn13 ? <>ISBN-13: {book.isbn13} · </> : null}
-          {book.isbn10 ? <>ISBN-10: {book.isbn10}</> : null}
-        </p>
-        {book.subjects?.length ? (
-          <p className="meta">Subjects: {book.subjects.slice(0, 8).join(", ")}</p>
-        ) : null}
-        <p style={{ marginTop: 24 }}>
-          <Link href={`/books/${encodeURIComponent(book.slug || book.id)}/similar`} className="btn">See books like this →</Link>
-        </p>
-      </div>
+
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}

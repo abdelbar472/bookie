@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getBook } from "@/lib/catalogue";
 import { searchSimilarBooks } from "@/lib/discovery";
+import BookCard from "@/components/book-card";
 
 type SimilarItem = {
   score: number;
@@ -43,35 +44,70 @@ export default async function SimilarBooksPage({ params }: Props) {
 
   return (
     <div>
-      <p className="meta"><Link href={`/books/${encodeURIComponent(book.slug || book.id)}`}>&larr; Back to {book.title}</Link></p>
-      <h1>Books like {book.title}</h1>
-      <p className="muted">Similar books based on title, author, and subjects.</p>
+      <nav className="breadcrumb" aria-label="Breadcrumb">
+        <Link href="/books">Books</Link>
+        <span className="sep">/</span>
+        <Link href={`/books/${encodeURIComponent(book.slug || book.id)}`}>{book.title}</Link>
+        <span className="sep">/</span>
+        <span>Similar books</span>
+      </nav>
+
+      <div className="page-head">
+        <span className="eyebrow">Recommendations</span>
+        <h1>Books like {book.title}</h1>
+        <p className="muted">
+          Matched by title, author and subjects using the discovery engine.
+        </p>
+      </div>
+
       {!similar ? (
-        <section className="empty">
-          <h2>Recommendations unavailable</h2>
-          <p>The discovery service is offline right now.</p>
-        </section>
+        <div className="empty-state">
+          <span className="empty-icon" aria-hidden="true">
+            ◇
+          </span>
+          <h2>Recommendations are unavailable</h2>
+          <p>
+            The discovery service is offline right now, so we cannot compute similar
+            titles. The rest of the catalogue still works.
+          </p>
+          <div className="empty-actions">
+            <Link href={`/books/${encodeURIComponent(book.slug || book.id)}`} className="btn">
+              Back to the book
+            </Link>
+            <Link href="/books" className="btn secondary">
+              Browse all books
+            </Link>
+          </div>
+        </div>
       ) : items.length === 0 ? (
-        <section className="empty">
-          <h2>No similar books found</h2>
-          <p>We couldn't find similar books for this title yet.</p>
-        </section>
+        <div className="empty-state">
+          <span className="empty-icon" aria-hidden="true">
+            ◇
+          </span>
+          <h2>No similar books yet</h2>
+          <p>
+            We could not find close matches for this title. As the catalogue grows,
+            recommendations will improve.
+          </p>
+          <div className="empty-actions">
+            <Link href="/books" className="btn">
+              Browse all books
+            </Link>
+          </div>
+        </div>
       ) : (
-        <div className="grid">
+        <div className="book-grid">
           {items.map((m) => (
-            <article key={m.book_id} className="card" role="listitem">
-              {m.cover_url ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img className="cover" src={m.cover_url} alt={m.title} loading="lazy" />
-              ) : (
-                <div className="cover" />
-              )}
-              <h2 style={{ fontSize: 18, margin: "10px 0 4px" }}>
-                <Link href={`/books/${encodeURIComponent(m.book_id)}`}>{m.title}</Link>
-              </h2>
-              <p className="meta">{m.authors?.slice(0, 2).join(", ") || "Unknown author"}</p>
-              <span className="pill">{m.language || "en"}</span>
-            </article>
+            <BookCard
+              key={m.book_id}
+              book={{
+                id: m.book_id,
+                title: m.title,
+                authors: m.authors,
+                language: m.language,
+                cover_url: m.cover_url,
+              }}
+            />
           ))}
         </div>
       )}

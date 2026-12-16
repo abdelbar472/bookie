@@ -27,8 +27,9 @@ class RatingResponse(BaseModel):
 
 
 class ReviewCreateRequest(BaseModel):
-    isbn: str = Field(min_length=3, max_length=20)
-    title: str = Field(min_length=3, max_length=200)
+    # ``isbn`` is the interaction key: an ISBN, stable book id, or slug.
+    isbn: str = Field(min_length=3, max_length=120)
+    title: str = Field(default="", max_length=200)
     content: str = Field(min_length=10, max_length=4000)
 
 
@@ -38,8 +39,16 @@ class ReviewReplyCreateRequest(BaseModel):
 
 
 class ReviewUpdateRequest(BaseModel):
-    title: str | None = Field(default=None, min_length=3, max_length=200)
+    title: str | None = Field(default=None, max_length=200)
     content: str | None = Field(default=None, min_length=2, max_length=4000)
+
+
+class ReviewAuthor(BaseModel):
+    """Public byline for a review or comment."""
+    id: int
+    username: str
+    full_name: str = ""
+    avatar_url: str | None = None
 
 
 class ReviewResponse(BaseModel):
@@ -51,6 +60,7 @@ class ReviewResponse(BaseModel):
     content: str
     likes_count: int = 0
     replies_count: int = 0
+    author: ReviewAuthor | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -92,7 +102,8 @@ class ShelfResponse(BaseModel):
 
 
 class ShelfItemCreateRequest(BaseModel):
-    isbn: str = Field(min_length=3, max_length=20)
+    # See ``ReviewCreateRequest``: ISBN, stable book id, or slug.
+    isbn: str = Field(min_length=3, max_length=120)
     position: int = Field(default=1, ge=1)
 
 
@@ -134,4 +145,6 @@ class BookSocialStatsResponse(BaseModel):
     likes_count: int
     ratings_count: int
     avg_rating: float | None
+    liked_by_me: bool = False
+    my_rating: float | None = None
 

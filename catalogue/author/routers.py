@@ -22,9 +22,10 @@ async def list_authors(
     limit: int = Query(settings.DEFAULT_SEARCH_LIMIT, ge=1, le=settings.MAX_SEARCH_LIMIT),
     skip: int = Query(0, ge=0),
     language: str | None = None,
+    book_id: str | None = None,
     db: AsyncIOMotorDatabase = Depends(require_database),
 ):
-    return await services.list_authors(db, limit, skip, language)
+    return await services.list_authors(db, limit, skip, language, book_id)
 
 
 @router.get("/search", response_model=AuthorSearchResponse)

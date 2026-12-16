@@ -29,6 +29,7 @@ ensure_database_directory()
 # Register module-owned tables in the shared metadata.
 from .auth import models as auth_models  # noqa: F401
 from .follow import models as follow_models  # noqa: F401
+from .reading import models as reading_models  # noqa: F401
 from .social import models as social_models  # noqa: F401
 from .user import models as user_models  # noqa: F401
 
