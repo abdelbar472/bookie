@@ -353,10 +353,22 @@ async def resolve_author(
     author_name: str,
     lang: str | None = None,
 ) -> dict[str, Any]:
-    """Resolve an author through Wikipedia and OpenLibrary."""
+    """Resolve an author through Wikipedia and OpenLibrary.
+
+    Tries the detected language first (e.g. Arabic). If the Wikipedia bio is
+    missing or too short, falls back to English Wikipedia so the author
+    biography is never empty when an English page exists.
+    """
     if not author_name:
         return {}
     lang = lang or detect_language(author_name)
+
+    def _bio_len(wiki: dict[str, Any] | None) -> int:
+        if not wiki:
+            return 0
+        return len(clean_html(wiki.get("description") or ""))
+
+    # Try the detected language first.
     summary, author_docs = await asyncio.gather(
         fetch_wikipedia_summary(author_name, lang),
         fetch_openlibrary_author(author_name, 5),
@@ -364,6 +376,19 @@ async def resolve_author(
     )
 
     wikipedia = summary if isinstance(summary, dict) else None
+
+    # Fall back to English Wikipedia when the local-language bio is thin.
+    if _bio_len(wikipedia) < 80 and lang != "en":
+        wiki_en, author_docs_en = await asyncio.gather(
+            fetch_wikipedia_summary(author_name, "en"),
+            fetch_openlibrary_author(author_name, 5),
+            return_exceptions=True,
+        )
+        wiki_en = wiki_en if isinstance(wiki_en, dict) else None
+        if _bio_len(wiki_en) > _bio_len(wikipedia):
+            wikipedia = wiki_en
+            lang = "en"  # record the language whose bio we actually used
+
     docs = [doc for doc in author_docs if isinstance(doc, dict)] if isinstance(author_docs, list) else []
     best = docs[0] if docs else {}
 

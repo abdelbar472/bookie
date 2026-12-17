@@ -95,6 +95,11 @@ async def publish(kind: str, key: str, payload: dict[str, Any]) -> bool:
         return False
 
 
+def _doc_id(doc: dict[str, Any]) -> str:
+    """Get the record id from a doc, whether it has _id (raw) or id (serialized)."""
+    return str(doc.get("_id") or doc.get("id") or "")
+
+
 def _base_event(event_type: str, record_id: str) -> dict[str, Any]:
     return {
         "event_id": str(uuid4()),
@@ -106,10 +111,10 @@ def _base_event(event_type: str, record_id: str) -> dict[str, Any]:
 
 
 def book_event(doc: dict[str, Any]) -> dict[str, Any]:
-    event = _base_event("book.ingested", doc["_id"])
+    event = _base_event("book.ingested", _doc_id(doc))
     event.update(
         {
-            "book_id": str(doc["_id"]),
+            "book_id": _doc_id(doc),
             "title": doc.get("title"),
             "authors": doc.get("authors") or [],
             "language": doc.get("language"),
@@ -120,10 +125,10 @@ def book_event(doc: dict[str, Any]) -> dict[str, Any]:
 
 
 def author_event(doc: dict[str, Any]) -> dict[str, Any]:
-    event = _base_event("author.upserted", doc["_id"])
+    event = _base_event("author.upserted", _doc_id(doc))
     event.update(
         {
-            "author_id": str(doc["_id"]),
+            "author_id": _doc_id(doc),
             "name": doc.get("name"),
             "normalized_name": doc.get("normalized_name"),
             "language": doc.get("language"),
@@ -134,10 +139,10 @@ def author_event(doc: dict[str, Any]) -> dict[str, Any]:
 
 
 def series_event(doc: dict[str, Any]) -> dict[str, Any]:
-    event = _base_event("series.ingested", doc["_id"])
+    event = _base_event("series.ingested", _doc_id(doc))
     event.update(
         {
-            "series_id": str(doc["_id"]),
+            "series_id": _doc_id(doc),
             "name": doc.get("name"),
             "normalized_name": doc.get("normalized_name"),
             "language": doc.get("language"),
@@ -153,7 +158,7 @@ async def publish_books(docs: Iterable[dict[str, Any]]) -> None:
         return
     await asyncio.gather(
         *(
-            publish("book", str(doc["_id"]), book_event(doc))
+            publish("book", _doc_id(doc), book_event(doc))
             for doc in items
         )
     )
@@ -165,7 +170,7 @@ async def publish_authors(docs: Iterable[dict[str, Any]]) -> None:
         return
     await asyncio.gather(
         *(
-            publish("author", str(doc["_id"]), author_event(doc))
+            publish("author", _doc_id(doc), author_event(doc))
             for doc in items
         )
     )
@@ -177,7 +182,7 @@ async def publish_series(docs: Iterable[dict[str, Any]]) -> None:
         return
     await asyncio.gather(
         *(
-            publish("series", str(doc["_id"]), series_event(doc))
+            publish("series", _doc_id(doc), series_event(doc))
             for doc in items
         )
     )

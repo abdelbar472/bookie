@@ -1,3 +1,5 @@
+name: bookiev2
+
 services:
   mongo:
     image: mongo:7

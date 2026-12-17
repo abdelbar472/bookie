@@ -71,7 +71,7 @@ export default async function SeriesPage({ params }: Props) {
         </div>
         <div className="profile-info">
           <span className="eyebrow">
-            Series · {series.language === "ar" ? "العربية" : "English"}
+            Series ? {series.language === "ar" ? "???????" : "English"}
           </span>
           <h1>{series.name}</h1>
           <p className="muted">

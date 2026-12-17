@@ -237,10 +237,22 @@ export default async function BookPage({ params }: Props) {
                   {book.language === "ar" ? "Arabic" : "English"}
                 </span>
               </div>
+              {book.publisher ? (
+                <div className="meta-item">
+                  <span className="meta-label">Publisher</span>
+                  <span className="meta-value">{book.publisher}</span>
+                </div>
+              ) : null}
               {book.published_year ? (
                 <div className="meta-item">
                   <span className="meta-label">Published</span>
                   <span className="meta-value">{book.published_year}</span>
+                </div>
+              ) : null}
+              {book.page_count ? (
+                <div className="meta-item">
+                  <span className="meta-label">Pages</span>
+                  <span className="meta-value">{book.page_count}</span>
                 </div>
               ) : null}
               {book.isbn13 ? (

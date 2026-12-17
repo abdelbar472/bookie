@@ -62,7 +62,7 @@ export default async function SeriesIndexPage() {
                     ? `${item.book_ids.length} ${item.book_ids.length === 1 ? "book" : "books"}`
                     : "Series profile"}
                   {" · "}
-                  {item.language === "ar" ? "العربية" : "English"}
+                  {item.language === "ar" ? "???????" : "English"}
                 </span>
                 {item.description ? (
                   <span className="entity-bio">{item.description}</span>
@@ -73,9 +73,7 @@ export default async function SeriesIndexPage() {
         </div>
       ) : (
         <div className="empty-state">
-          <span className="empty-icon" aria-hidden="true">
-            ◇
-          </span>
+          <span className="empty-icon" aria-hidden="true">??</span>
           <h2>No series yet</h2>
           <p>Series appear here as soon as the catalogue resolves them.</p>
           <div className="empty-actions">

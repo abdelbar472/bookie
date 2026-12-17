@@ -23,6 +23,7 @@ from .helpers import (
     detect_language,
     extract_series,
     is_arabic,
+    is_actor,
     make_record_id,
     make_slug,
     normalize_text,
@@ -307,6 +308,8 @@ def merge_books(
 
 
 async def _upsert(collection: Any, doc: dict[str, Any]) -> None:
+    from pymongo.errors import DuplicateKeyError
+
     now = _utcnow()
     set_doc = {
         key: value
@@ -315,20 +318,51 @@ async def _upsert(collection: Any, doc: dict[str, Any]) -> None:
     }
     set_doc["updated_at"] = now
 
+    # A doc may already be serialized (_id -> id); recover the Mongo _id.
+    doc_id = doc.get("_id") or doc.get("id")
+
     # Upsert by slug so that different external sources assigning different
     # _ids to the same book don't collide on the unique slug index.
-    filter_doc = {"slug": doc.get("slug")} if doc.get("slug") else {"_id": doc["_id"]}
-    await collection.update_one(
-        filter_doc,
-        {
-            "$set": set_doc,
-            "$setOnInsert": {
-                "created_at": doc.get("created_at") or now,
-                "_id": doc.get("_id"),
+    filter_doc = {"slug": doc.get("slug")} if doc.get("slug") else ({"_id": doc_id} if doc_id else {})
+    try:
+        await collection.update_one(
+            filter_doc,
+            {
+                "$set": set_doc,
+                "$setOnInsert": {
+                    "created_at": doc.get("created_at") or now,
+                    "_id": doc.get("_id") or doc_id,
+                },
             },
-        },
-        upsert=True,
-    )
+            upsert=True,
+        )
+        return
+    except DuplicateKeyError:
+        pass
+
+    # Fallback: update existing record matched by unique natural keys.
+    filters = []
+    if doc.get("slug"):
+        filters.append({"slug": doc["slug"]})
+    if doc.get("normalized_name"):
+        filters.append({"normalized_name": doc["normalized_name"]})
+    if doc_id:
+        filters.append({"_id": doc_id})
+    for f in filters:
+        res = await collection.update_one(f, {"$set": set_doc})
+        if res.matched_count:
+            return
+
+    insert_doc = dict(set_doc)
+    if doc_id:
+        insert_doc["_id"] = doc_id
+    insert_doc["created_at"] = doc.get("created_at") or now
+    if doc.get("slug"):
+        insert_doc["slug"] = doc["slug"]
+    try:
+        await collection.insert_one(insert_doc)
+    except DuplicateKeyError:
+        return
 
 
 def _mongo_text_query(query: str, language: str | None = None) -> dict[str, Any]:
@@ -357,22 +391,11 @@ def _mongo_text_query(query: str, language: str | None = None) -> dict[str, Any]
 
 
 async def search_books(db: Any, query: str, limit: int) -> dict[str, Any]:
-    """Fetch all external sources, upsert them ALL to MongoDB, then return matches.
+    """Return local matches fast; fetch external sources when needed.
 
-    Every book returned by external sources is stored in MongoDB so it can be
-    accessed later via its direct book detail URL, even if it does not match the
-    current search's Mongo text query.
+    External ingestion is bounded by timeouts so search stays responsive.
+    Any discovered books are still stored in MongoDB for direct access later.
     """
-    raw_items = await fetch_all_sources(query, settings.MAX_SEARCH_LIMIT)
-    # Store ALL merged docs (no limit for storage) so every discovered book
-    # gets persisted to MongoDB and is reachable via /books/<slug>.
-    fresh_docs = merge_books(raw_items, settings.MAX_SEARCH_LIMIT, query)
-    for doc in fresh_docs:
-        await _upsert(db.books, doc)
-    await upsert_authors_from_books(db, fresh_docs)
-    await upsert_series_from_books(db, fresh_docs)
-    await publish_books(fresh_docs)
-
     mongo_query = _mongo_text_query(query)
     total = await db.books.count_documents(mongo_query)
     cursor = (
@@ -382,8 +405,41 @@ async def search_books(db: Any, query: str, limit: int) -> dict[str, Any]:
     )
     items = [_serialize(doc) async for doc in cursor]
 
-    # External items are also returned if their normalized text did not match
-    # the final Mongo query (for example, a translation with Latin metadata).
+    # Fast path: serve local matches immediately.
+    if items:
+        return {
+            "query": query,
+            "total": total,
+            "fetched": 0,
+            "stored": 0,
+            "items": items[:limit],
+        }
+
+    # No local matches: try external sources with a hard timeout.
+    try:
+        raw_items = await asyncio.wait_for(fetch_all_sources(query, limit), timeout=12)
+    except Exception:
+        raw_items = []
+    fresh_docs = merge_books(raw_items, limit, query) if raw_items else []
+    for doc in fresh_docs:
+        await _upsert(db.books, doc)
+    if fresh_docs:
+        await upsert_authors_from_books(db, fresh_docs)
+        await upsert_series_from_books(db, fresh_docs)
+        try:
+            await asyncio.wait_for(resolve_and_ingest_authors(db, fresh_docs), timeout=8)
+        except Exception:
+            pass
+        await publish_books(fresh_docs)
+
+    total = await db.books.count_documents(mongo_query)
+    cursor = (
+        db.books.find(mongo_query)
+        .sort("updated_at", -1)
+        .limit(limit)
+    )
+    items = [_serialize(doc) async for doc in cursor]
+
     seen_ids = {item.get("id") for item in items}
     for doc in fresh_docs:
         if doc["_id"] not in seen_ids:
@@ -407,6 +463,9 @@ async def ingest_books(db: Any, query: str, limit: int) -> dict[str, Any]:
         await _upsert(db.books, doc)
     await upsert_authors_from_books(db, docs)
     await upsert_series_from_books(db, docs)
+    # Resolve newly discovered authors externally and ingest their books too,
+    # so every book strictly connects to a fully-resolved author.
+    await resolve_and_ingest_authors(db, docs)
     await publish_books(docs)
     return {
         "query": query,
@@ -421,9 +480,10 @@ async def list_books(
     limit: int,
     skip: int = 0,
     language: str | None = None,
+    search: str | None = None,
 ) -> dict[str, Any]:
-    mongo_query: dict[str, Any] = {}
-    if language:
+    mongo_query: dict[str, Any] = _mongo_text_query(search, language) if search else {}
+    if language and not search:
         mongo_query["language"] = language
     total = await db.books.count_documents(mongo_query)
     cursor = (
@@ -540,11 +600,12 @@ def _normalize_author_minimal(name: str) -> dict[str, Any]:
 async def upsert_authors_from_books(db: Any, books: list[dict[str, Any]]) -> None:
     """Ensure every author name appearing on ingested books has an author record.
 
-    Creates minimal records when external resolution is unavailable, and links
-    the book to each author's ``book_ids`` so that ``list_authors(book_id=…)``
-    can find them on book/author pages.
+    Creates minimal records when external resolution is unavailable, links
+    the book to each author's `book_ids`, and writes `author_ids` back to
+    books so the relationship is strict in both directions.
     """
     author_by_id: dict[str, dict[str, Any]] = {}
+    book_author_ids: dict[str, list[str]] = {}
     for book in books:
         book_id = book.get("_id")
         authors = book.get("authors") or []
@@ -553,6 +614,10 @@ async def upsert_authors_from_books(db: Any, books: list[dict[str, Any]]) -> Non
                 continue
             norm = normalize_text(name)
             aid = make_record_id("author", norm)
+            if book_id:
+                book_author_ids.setdefault(book_id, [])
+                if aid not in book_author_ids[book_id]:
+                    book_author_ids[book_id].append(aid)
             doc = author_by_id.get(aid)
             if doc is None:
                 existing = await db.authors.find_one({"_id": aid})
@@ -565,13 +630,21 @@ async def upsert_authors_from_books(db: Any, books: list[dict[str, Any]]) -> Non
 
     for aid, doc in author_by_id.items():
         await _upsert(db.authors, doc)
+
+    now = _utcnow()
+    for book_id, aids in book_author_ids.items():
+        await db.books.update_one(
+            {"_id": book_id},
+            {"$set": {"author_ids": aids, "updated_at": now}},
+        )
+
     if author_by_id:
         await publish_authors(list(author_by_id.values()))
-
 
 async def upsert_series_from_books(db: Any, books: list[dict[str, Any]]) -> None:
     """Create minimal series records for any series named on ingested books."""
     series_by_id: dict[str, dict[str, Any]] = {}
+    book_series_updates: list[tuple[str, str]] = []
     for book in books:
         series_info = book.get("series") or {}
         sname = series_info.get("name") if isinstance(series_info, dict) else None
@@ -579,6 +652,9 @@ async def upsert_series_from_books(db: Any, books: list[dict[str, Any]]) -> None
             continue
         norm = normalize_text(sname)
         sid = make_record_id("series", norm)
+        bid = book.get("_id")
+        if bid:
+            book_series_updates.append((bid, sid))
         doc = series_by_id.get(sid)
         if doc is None:
             existing = await db.series.find_one({"_id": sid})
@@ -600,19 +676,99 @@ async def upsert_series_from_books(db: Any, books: list[dict[str, Any]]) -> None
                     "created_at": now,
                     "updated_at": now,
                 }
-            bid = book.get("_id")
             if bid and bid not in (doc.get("book_ids") or []):
                 doc.setdefault("book_ids", []).append(bid)
             series_by_id[sid] = doc
         else:
-            bid = book.get("_id")
             if bid and bid not in (doc.get("book_ids") or []):
                 doc.setdefault("book_ids", []).append(bid)
 
     for sid, doc in series_by_id.items():
         await _upsert(db.series, doc)
+
+    now = _utcnow()
+    for book_id, sid in book_series_updates:
+        await db.books.update_one(
+            {"_id": book_id},
+            {"$set": {"series_id": sid, "updated_at": now}},
+        )
+
     if series_by_id:
         await publish_series(list(series_by_id.values()))
+
+
+async def resolve_and_ingest_authors(
+    db: Any,
+    books: list[dict[str, Any]],
+    lang: str | None = None,
+) -> None:
+    """Resolve newly discovered authors externally and ingest their books.
+
+    For every author on the ingested books that lacks external resolution
+    (no bio / Wikipedia / OpenLibrary key), resolve via Wikipedia + OpenLibrary,
+    fetch the author's other books from external sources, upsert everything,
+    and write strict two-way links (book.author_ids <-> author.book_ids).
+    Publishes events so the discovery service embeds both books and authors.
+    """
+    author_names: set[str] = set()
+    for book in books:
+        for name in (book.get("authors") or []):
+            if name:
+                author_names.add(name)
+
+    if not author_names:
+        return
+
+    lang = lang or detect_language(" ".join(author_names))
+
+    all_new_books: list[dict[str, Any]] = []
+
+    for name in author_names:
+        norm = normalize_text(name)
+        aid = make_record_id("author", norm)
+        existing = await db.authors.find_one({"_id": aid})
+        if existing and (
+            existing.get("wikipedia_url")
+            or existing.get("openlibrary_key")
+        ) and len(existing.get("bio") or "") >= 80:
+            continue  # Already fully resolved with a substantial bio
+
+        resolved = await resolve_author_external(name, lang)
+        author_doc = _normalize_author(resolved, name)
+
+        # Skip actors/celebrities — only keep actual book authors/writers.
+        if is_actor(author_doc.get("bio"), author_doc.get("language", "en")):
+            continue
+
+        raw_books = await fetch_author_books(name, 20)
+        author_book_docs = merge_books(raw_books, 20, name)
+        author_book_ids: list[str] = []
+        for book in author_book_docs:
+            await _upsert(db.books, book)
+            if book["_id"] not in author_book_ids:
+                author_book_ids.append(book["_id"])
+        all_new_books.extend(author_book_docs)
+
+        # Skip people with no books (actors, celebrities, subjects) —
+        # only keep actual book authors with a strict book connection.
+        if not author_book_ids:
+            continue
+
+        # Strict two-way links for the author's newly fetched books
+        await upsert_authors_from_books(db, author_book_docs)
+        await upsert_series_from_books(db, author_book_docs)
+
+        author_doc["book_ids"] = author_book_ids
+        await _upsert(db.authors, author_doc)
+
+        await publish_authors([author_doc])
+        if author_book_docs:
+            await publish_books(author_book_docs)
+
+    if all_new_books:
+        # Ensure original books link to any newly resolved authors
+        await upsert_authors_from_books(db, books)
+        await upsert_series_from_books(db, books)
 
 
 async def search_authors(
@@ -655,6 +811,10 @@ async def search_authors(
         resolved = await resolve_author_external(name, lang)
         author_doc = _normalize_author(resolved, name)
 
+        # Skip actors/celebrities — only keep actual book authors/writers.
+        if is_actor(author_doc.get("bio"), author_doc.get("language", "en")):
+            continue
+
         # Author search also ingests the author's books, like /authors/resolve.
         raw_books = await fetch_author_books(name, 20)
         fetched_books += len(raw_books)
@@ -664,6 +824,12 @@ async def search_authors(
             book_docs_by_id[book_id] = book
             if book_id not in author_book_ids:
                 author_book_ids.append(book_id)
+
+        # Skip people with no books (actors, celebrities, subjects) —
+        # only keep actual book authors with a strict book connection.
+        if not author_book_ids:
+            continue
+
         author_doc["book_ids"] = author_book_ids
 
         await _upsert(db.authors, author_doc)
@@ -679,6 +845,9 @@ async def search_authors(
     book_docs = list(book_docs_by_id.values())
     for book in book_docs:
         await _upsert(db.books, book)
+    # Write strict two-way links: author_ids on books and series_id on books.
+    await upsert_authors_from_books(db, book_docs)
+    await upsert_series_from_books(db, book_docs)
     if book_docs:
         await publish_books(book_docs)
     await publish_authors(stored_docs)
@@ -699,6 +868,16 @@ async def resolve_author(db: Any, name: str) -> dict[str, Any]:
     resolved = await resolve_author_external(name)
     author_doc = _normalize_author(resolved, name)
 
+    # Skip actors/celebrities — only keep actual book authors/writers.
+    if is_actor(author_doc.get("bio"), author_doc.get("language", "en")):
+        return {
+            "name": name,
+            "fetched": 0,
+            "author": author_doc,
+            "books": [],
+            "skipped": "actor_or_celebrity",
+        }
+
     raw_books = await fetch_author_books(name, 20)
     book_docs = merge_books(raw_books, 20, name)
     book_ids: list[str] = []
@@ -707,10 +886,19 @@ async def resolve_author(db: Any, name: str) -> dict[str, Any]:
         if book["_id"] not in book_ids:
             book_ids.append(book["_id"])
 
-    author_doc["book_ids"] = book_ids
-    await _upsert(db.authors, author_doc)
-    await publish_authors([author_doc])
-    await publish_books(book_docs)
+    # Write strict two-way links: author_ids on books and series_id on books.
+    await upsert_authors_from_books(db, book_docs)
+    await upsert_series_from_books(db, book_docs)
+
+    # Only create an author record if the person actually has books.
+    # Actors, celebrities, and subjects (people who are written about but
+    # don't write books) are not stored as authors.
+    if book_ids:
+        author_doc["book_ids"] = book_ids
+        await _upsert(db.authors, author_doc)
+        await publish_authors([author_doc])
+    if book_docs:
+        await publish_books(book_docs)
     stored = await db.authors.find_one({"_id": author_doc["_id"]})
     return {
         "name": name,
@@ -837,6 +1025,9 @@ async def ingest_series(db: Any, name: str, limit: int) -> dict[str, Any]:
 
     for book in matched:
         await _upsert(db.books, book)
+    # Strict two-way links: author_ids and series_id on books
+    await upsert_authors_from_books(db, matched)
+    await upsert_series_from_books(db, matched)
     await _upsert(db.series, series_doc)
     await publish_books(matched)
     await publish_series([series_doc])

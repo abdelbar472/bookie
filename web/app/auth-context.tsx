@@ -92,7 +92,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setIsReady(true);
   }, []);
 
-  const getToken = () => localStorage.getItem("bookie_token");
+  const getToken = () => {
+    if (typeof localStorage === "undefined") return null;
+    return localStorage.getItem("bookie_token");
+  };
 
   const login = async (username: string, password: string) => {
     setIsLoading(true);

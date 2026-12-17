@@ -145,7 +145,38 @@ def extract_series(title: Any) -> dict[str, str] | None:
                 "volume": volume,
                 "normalized_name": normalize_text(series),
             }
-    return None
+_ACTOR_TERMS_AR = (
+    "ممثل", "ممثلة", "كوميدي", "كوميدية", "ممثل كوميدي", "ممثلة كوميدية",
+    "ممثل سينمائي", "ممثلة سينمائية", "ممثل تلفزيوني", "ممثلة تلفزيونية",
+    "ممثل مسرحي", "ممثلة مسرحية", "فنان", "فنانة", "فنان كوميدي", "فنانة كوميدية",
+    "ممثل ومخرج", "ممثلة ومخرجة", "ممثل ومؤلف", "ممثل وكاتب",
+)
+_ACTOR_TERMS_EN = (
+    "actor", "actress", "comedian", "comedienne", "film actor", "television actor",
+    "stage actor", "movie actor", "movie actress", "film actress", "television actress",
+    "stage actress", "movie star", "film star", "tv star", "television personality",
+    "stand-up comedian", "standup comedian",
+)
+
+
+def is_actor(bio: str | None, language: str = "en") -> bool:
+    """Return True when the Wikipedia bio indicates the person is primarily
+    an actor/actress/comedian rather than a book author/writer.
+
+    Used to filter out actors and celebrities who appear in author search
+    results but don't actually write books.
+    """
+    if not bio:
+        return False
+    text = bio.lower()
+    if language == "ar" or is_arabic(bio):
+        for term in _ACTOR_TERMS_AR:
+            if term in text:
+                return True
+    for term in _ACTOR_TERMS_EN:
+        if term in text:
+            return True
+    return False
 
 
 __all__ = [
@@ -154,6 +185,7 @@ __all__ = [
     "detect_language",
     "extract_series",
     "is_arabic",
+    "is_actor",
     "make_record_id",
     "make_slug",
     "normalize_arabic",

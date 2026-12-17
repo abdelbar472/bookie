@@ -4,6 +4,7 @@ export type Book = {
   title: string;
   normalized_title: string;
   authors: string[];
+  normalized_authors: string[];
   description?: string | null;
   isbn13?: string | null;
   isbn10?: string | null;
@@ -11,7 +12,11 @@ export type Book = {
   language: string;
   cover_url?: string | null;
   url?: string | null;
+  publisher?: string | null;
+  page_count?: number | null;
   series?: { name: string; volume?: string | null; normalized_name: string } | null;
+  series_id?: string | null;
+  author_ids: string[];
   subjects: string[];
   created_at: string;
   updated_at: string;
@@ -100,7 +105,7 @@ export async function catalogueFetch<T>(
 }
 
 export async function getBook(idOrSlug: string) {
-  return catalogueFetch<Book>(`/api/v1/catalogue/books/${encodeURIComponent(idOrSlug)}`);
+  return catalogueFetch<Book>(`/api/v1/catalogue/books/${idOrSlug}`);
 }
 
 export async function listBooks(params: { limit?: number; skip?: number; language?: string; search?: string } = {}) {

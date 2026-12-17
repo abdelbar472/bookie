@@ -323,6 +323,22 @@ async def list_my_reviews_route(
     )
 
 
+@router.get("/users/{user_id}/reviews", response_model=ReviewListResponse)
+async def list_user_public_reviews_route(
+    user_id: int,
+    skip: int = Query(0, ge=0),
+    limit: int = Query(20, ge=1, le=100),
+    current_user: auth_schemas.UserResponse | None = Depends(get_optional_current_user),
+    session: AsyncSession = Depends(get_session),
+):
+    items, total = await list_user_reviews(session, user_id, skip=skip, limit=limit)
+    metrics = await get_review_metrics(session, [item.id for item in items if item.id is not None])
+    return ReviewListResponse(
+        items=await _review_payload(session, items, metrics),
+        total=total,
+    )
+
+
 @router.get("/reviews/{review_id}/replies", response_model=ReviewListResponse)
 async def list_review_replies_route(
     review_id: int,

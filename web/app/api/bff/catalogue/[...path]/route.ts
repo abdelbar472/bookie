@@ -4,7 +4,7 @@ const CATALOGUE_API_URL = (process.env.CATALOGUE_API_URL || "http://127.0.0.1:80
 
 async function proxy(req: NextRequest, ctx: { params: Promise<{ path: string[] }> }) {
   const { path } = await ctx.params;
-  const targetPath = "/api/v1/catalogue/" + path.map(encodeURIComponent).join("/");
+  const targetPath = "/api/v1/catalogue/" + path.join("/");
   const url = `${CATALOGUE_API_URL}${targetPath}${req.nextUrl.search}`;
 
   const headers = new Headers();

@@ -4,7 +4,7 @@ const CORE_API_URL = (process.env.CORE_API_URL || "http://127.0.0.1:8000").repla
 
 async function proxy(req: NextRequest, ctx: { params: Promise<{ path: string[] }> }) {
   const { path } = await ctx.params;
-  const targetPath = "/api/v1/" + path.map(encodeURIComponent).join("/");
+  const targetPath = "/api/v1/" + path.join("/");
   const url = `${CORE_API_URL}${targetPath}${req.nextUrl.search}`;
 
   const headers = new Headers();

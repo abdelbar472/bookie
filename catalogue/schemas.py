@@ -33,6 +33,8 @@ class BookBase(BaseModel):
     cover_url: str | None = None
     url: str | None = None
     series: SeriesRef | None = None
+    series_id: str | None = None
+    author_ids: list[str] = Field(default_factory=list)
     subjects: list[str] = Field(default_factory=list)
     sources: list[SourceRef] = Field(default_factory=list)
     search_text: str = ""

@@ -102,6 +102,19 @@ export async function listUserShelves(
   return (await res.json()) as Shelf[];
 }
 
+export async function listUserReviews(
+  authFetch: typeof fetch,
+  userId: number,
+  skip = 0,
+  limit = 20,
+) {
+  const res = await authFetch(
+    `/api/bff/core/social/users/${userId}/reviews?skip=${skip}&limit=${limit}`,
+  );
+  if (!res.ok) throw new Error(await readError(res, "Could not load reviews."));
+  return (await res.json()) as ReviewList;
+}
+
 export async function listPublicShelves(authFetch: typeof fetch, skip = 0, limit = 20) {
   const res = await authFetch(
     `/api/bff/core/social/shelves/public?skip=${skip}&limit=${limit}`,

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { catalogueFetch, getBook, listBooks, type Author } from "@/lib/catalogue";
+import { catalogueFetch, getBook, searchBooks, type Author } from "@/lib/catalogue";
 import { coreFetch } from "@/lib/core";
 import BookCard from "@/components/book-card";
 
@@ -42,11 +42,23 @@ export default async function AuthorPage({ params }: Props) {
 
   // Synthetic fallback: if no author record exists, build a profile from books by name.
   if (!author) {
-    const byName = await listBooks({ limit: 24, search: decoded }).catch(() => ({ total: 0, items: [] as any[] }));
+    // The route id is a slug like "louise-ross-05fb5712". Strip the trailing
+    // 8-char hex id tail to recover the author name for matching books.
+    const slugName = decoded.replace(/-[0-9a-f]{8}$/, '');
+    const displayName = slugName
+      .split("-")
+      .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+      .join(" ");
+    const byName = await searchBooks(slugName, 24).catch(() => ({ total: 0, items: [] as any[] }));
     const books = (byName.items || []).filter((b: any) =>
-      (b.authors || []).some((n: string) => n.toLowerCase() === decoded.toLowerCase() || n.toLowerCase().includes(decoded.toLowerCase()))
+      (b.authors || []).some(
+        (n: string) =>
+          n.toLowerCase() === slugName.toLowerCase() ||
+          n.toLowerCase().includes(slugName.toLowerCase()) ||
+          n.toLowerCase().replace(/-/g, " ").includes(slugName.replace(/-/g, " ")),
+      ),
     );
-    const name = decoded;
+    const name = displayName;
     const bookRatings = await Promise.all(
       books.map(async (book: any) => {
         const isbn = book.isbn13 || book.isbn10 || book.id;
@@ -243,24 +255,6 @@ export default async function AuthorPage({ params }: Props) {
         <section className="panel">
           <h2 className="panel-title">Biography</h2>
           <p className="prose">No biography is available for this author yet.</p>
-          <button
-            onClick={async () => {
-              try {
-                const res = await fetch(
-                  `/api/bff/catalogue/authors/resolve`,
-                  {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ name: author.name }),
-                  },
-                );
-                if (res.ok) window.location.reload();
-              } catch {}
-            }}
-            className="btn btn-ghost btn-sm"
-          >
-            Fetch biography from external sources
-          </button>
         </section>
       )}
 

@@ -8,6 +8,7 @@ import {
   displayName,
   formatDate,
   initials,
+  listUserReviews,
   readError,
   safeWebsite,
   type Review,
@@ -191,7 +192,7 @@ export default function ProfileView({
         } else {
           try {
             const otherShelves = await listUserShelves(
-              authFetch.current,
+              fetch,
               next.id,
               0,
               50,
@@ -199,6 +200,20 @@ export default function ProfileView({
             setShelves(otherShelves);
           } catch {
             // shelves load is optional; ignore failures
+          }
+          try {
+            const otherReviews = await listUserReviews(
+              fetch,
+              next.id,
+              0,
+              50,
+            );
+            setReviews(otherReviews.items);
+            await loadAllBookTitles(
+              otherReviews.items.map((r) => r.isbn),
+            );
+          } catch {
+            // reviews load is optional; ignore failures
           }
         }
         if (cancelled) return;
@@ -547,9 +562,10 @@ export default function ProfileView({
         </section>
       ) : null}
 
-      {isOwn(profile.id) ? (
+      {(isOwn(profile.id) || shelves.length > 0 || reviews.length > 0) ? (
         <section className="panel profile-activity" aria-label="Reader activity">
           {/* Reading Progress Section */}
+          {isOwn(profile.id) ? (
           <div className="profile-section">
             <div className="profile-section-head">
               <h2 className="profile-section-title">Reading progress</h2>
@@ -607,6 +623,7 @@ export default function ProfileView({
               )}
             </div>
           </div>
+          ) : null}
 
           {/* Shelves Section */}
           <div className="profile-section">
