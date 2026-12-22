@@ -70,6 +70,25 @@ Health checks are available at `/health` on every service.
 
 > **Tip:** If nothing responds, make sure Docker is running (`docker info`).
 
+### Share Bookie publicly with ngrok
+
+ngrok exposes your local Bookie web service to the internet so friends can test it without deployment:
+
+1. Get a free ngrok authtoken at [https://ngrok.com](https://ngrok.com)
+2. Add it to a `.env` file at the repo root (copy `.env.example`):
+   ```bash
+   cp .env.example .env
+   # Edit .env and set NGROK_AUTHTOKEN=your_actual_token
+   ```
+3. Start the full stack including ngrok:
+   ```bash
+   docker compose up -d --build
+   ```
+4. Check the ngrok dashboard at `http://127.0.0.1:4040` to see your public URL
+5. Share the `https://*.ngrok-free.app` URL with friends — they can browse books, search, and get recommendations without logging in
+
+> **Note:** ngrok free tier URLs change on every restart. The web service's `NEXT_PUBLIC_SITE_URL` is set to `http://localhost:3001` by default, so some features (like shareable reading card links) will still point to localhost. For full public sharing, set `NEXT_PUBLIC_SITE_URL` in `web/.env` to your ngrok URL before starting.
+
 ### Run services locally (without full Docker)
 
 ```bash

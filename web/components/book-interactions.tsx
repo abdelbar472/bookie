@@ -5,6 +5,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type CSSProperties,
   type MutableRefObject,
 } from "react";
 import Link from "next/link";
@@ -48,6 +49,17 @@ type ShelfItemList = { items: ShelfItem[]; total: number };
 
 type AuthFetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 
+function avatarStyle(avatarUrl?: string | null): CSSProperties | undefined {
+  return avatarUrl
+    ? {
+        backgroundImage: `url(${avatarUrl})`,
+        backgroundSize: "cover",
+        backgroundPosition: "center",
+        color: "transparent",
+      }
+    : undefined;
+}
+
 function CommentByline({
   comment,
   currentUserId,
@@ -60,7 +72,7 @@ function CommentByline({
   const author = comment.author;
   const name = displayName(author ?? { id: comment.user_id });
   const avatar = (
-    <span className="comment-avatar" aria-hidden="true">
+    <span className="comment-avatar" aria-hidden="true" style={avatarStyle(author?.avatar_url)}>
       {initials(author?.full_name || author?.username || name)}
     </span>
   );
@@ -68,6 +80,7 @@ function CommentByline({
   return (
     <li className="comment-item">
       <div className="comment-head">
+        <span className="comment-meta">{formatDate(comment.created_at)}</span>
         {author ? (
           <Link href={`/users/${author.username}`} className="comment-author">
             {avatar}
@@ -79,7 +92,6 @@ function CommentByline({
             <span>{name}</span>
           </span>
         )}
-        <span className="comment-meta">{formatDate(comment.created_at)}</span>
       </div>
       <p className="comment-content">{comment.content}</p>
       {currentUserId === comment.user_id ? (
@@ -799,16 +811,26 @@ export default function BookInteractions({
               <li key={review.id} className="review-item">
                 <div className="review-head">
                   <h3 className="review-title">{review.title}</h3>
-                  <span className="review-meta">
+                  <div className="review-byline">
+                    <span className="review-meta">{formatDate(review.created_at)}</span>
                     {review.author ? (
-                      <Link href={`/users/${review.author.username}`}>
-                        {displayName(review.author)}
+                      <Link href={`/users/${review.author.username}`} className="review-author">
+                        <span
+                          className="byline-avatar"
+                          aria-hidden="true"
+                          style={avatarStyle(review.author.avatar_url)}
+                        >
+                          {initials(review.author.full_name || review.author.username)}
+                        </span>
+                        <span>{displayName(review.author)}</span>
                       </Link>
                     ) : (
-                      `Reader #${review.user_id}`
-                    )}{" "}
-                    · {formatDate(review.created_at)}
-                  </span>
+                      <span className="review-author">
+                        <span className="byline-avatar" aria-hidden="true">?</span>
+                        <span>Reader #{review.user_id}</span>
+                      </span>
+                    )}
+                  </div>
                 </div>
                 <p className="review-content">{review.content}</p>
                 <div className="review-stats">

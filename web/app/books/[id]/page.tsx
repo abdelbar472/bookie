@@ -107,6 +107,36 @@ export default async function BookPage({ params }: Props) {
 
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/$/, "");
   const bookUrl = `${siteUrl}/books/${encodeURIComponent(book.slug || book.id)}`;
+  const isbn = book.isbn13 || book.isbn10 || book.id;
+
+  // Fetch social stats for AggregateRating schema
+  let avgRating: number | null = null;
+  let ratingCount: number | null = null;
+  try {
+    const statsRes = await fetch(
+      `${process.env.CORE_API_URL || "http://127.0.0.1:8000"}/api/v1/social/books/${encodeURIComponent(isbn)}/stats`,
+      { cache: "no-store" },
+    );
+    if (statsRes.ok) {
+      const stats = await statsRes.json();
+      avgRating = stats.avg_rating ?? null;
+      ratingCount = stats.rating_count ?? null;
+    }
+  } catch {}
+
+  // Build author JSON-LD with links to author pages
+  const authorJsonLd = (book.authors || []).map((name, index) => {
+    const author = authorByName.get(name.toLowerCase());
+    const authorUrl = author
+      ? `${siteUrl}/authors/${encodeURIComponent(author.slug || author.id)}`
+      : `${siteUrl}/authors/${encodeURIComponent(name)}`;
+    return {
+      "@type": "Person",
+      name,
+      url: authorUrl,
+    };
+  });
+
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Book",
@@ -116,8 +146,23 @@ export default async function BookPage({ params }: Props) {
     inLanguage: book.language,
     isbn: book.isbn13 || book.isbn10 || undefined,
     datePublished: book.published_year ? String(book.published_year) : undefined,
-    author: (book.authors || []).map((name) => ({ "@type": "Person", name })),
+    author: authorJsonLd,
     url: bookUrl,
+    ...(avgRating != null && {
+      aggregateRating: {
+        "@type": "AggregateRating",
+        ratingValue: avgRating,
+        ratingCount: ratingCount ?? 0,
+        bestRating: 5,
+        worstRating: 0.5,
+      },
+    }),
+    ...(matchedSeries && {
+      isPartOf: {
+        "@type": "BookSeries",
+        name: matchedSeries.name,
+      },
+    }),
   };
 
   const added = formatDate(book.created_at);
@@ -198,6 +243,12 @@ export default async function BookPage({ params }: Props) {
             </Link>
             <a href="#book-interactions" className="btn secondary">
               Rate &amp; review
+            </a>
+            <a
+              href={`/share/reading-card?type=book-finish&title=${encodeURIComponent(book.title)}&author=${encodeURIComponent(book.authors?.join(", ") || "")}&cover=${encodeURIComponent(book.cover_url || "")}&rating=${book.rating ?? ""}`}
+              className="btn secondary"
+            >
+              Share card →
             </a>
             <Link href="/books" className="btn secondary">
               Browse catalogue

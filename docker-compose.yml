@@ -184,6 +184,7 @@ services:
       BOOK_GRPC_PORT: "50057"
       KAFKA_ENABLED: "true"
       KAFKA_BOOTSTRAP_SERVERS: kafka:9093
+      CATALOGUE_API_URL: http://catalogue:8001
       USER_INTERACTION_TOPIC: core.user.interaction
       DATABASE_URL: sqlite+aiosqlite:////app/core/data/bookiev2.db
     volumes:
@@ -313,6 +314,21 @@ services:
       timeout: 5s
       retries: 10
       start_period: 20s
+    networks:
+      - bookiev2
+
+  ngrok:
+    image: ngrok/ngrok:latest
+    container_name: bookiev2-ngrok
+    restart: unless-stopped
+    command: http --url=https://nita-solvolytic-robby.ngrok-free.dev web:3000
+    environment:
+      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN:-}
+    ports:
+      - "4040:4040"  # ngrok web UI (tunnel status, URLs)
+    depends_on:
+      web:
+        condition: service_healthy
     networks:
       - bookiev2
 

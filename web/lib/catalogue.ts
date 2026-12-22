@@ -17,6 +17,7 @@ export type Book = {
   series?: { name: string; volume?: string | null; normalized_name: string } | null;
   series_id?: string | null;
   author_ids: string[];
+  rating?: number | null;
   subjects: string[];
   created_at: string;
   updated_at: string;

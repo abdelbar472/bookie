@@ -1,4 +1,5 @@
 fastapi>=0.110
+python-multipart>=0.0.9
 uvicorn[standard]>=0.27
 sqlmodel>=0.0.21
 aiosqlite>=0.20
@@ -12,3 +13,4 @@ aiokafka>=0.10
 grpcio>=1.60
 protobuf>=4.25
 prometheus-client>=0.20
+httpx>=0.25

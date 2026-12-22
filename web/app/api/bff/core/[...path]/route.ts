@@ -17,22 +17,24 @@ async function proxy(req: NextRequest, ctx: { params: Promise<{ path: string[] }
 
   const init: RequestInit = { method: req.method, headers, cache: "no-store" };
   if (!["GET", "HEAD"].includes(req.method)) {
-    init.body = await req.text();
+    init.body = Buffer.from(await req.arrayBuffer());
   }
 
   const upstream = await fetch(url, init);
   const status = upstream.status;
-  const responseHeaders = new Headers({
-    "content-type": upstream.headers.get("content-type") || "application/json",
-    "cache-control": upstream.headers.get("cache-control") || "no-store",
-  });
+  const responseHeaders = new Headers();
+  const upstreamContentType = upstream.headers.get("content-type");
+  const upstreamCache = upstream.headers.get("cache-control");
+  if (upstreamContentType) responseHeaders.set("content-type", upstreamContentType);
+  if (upstreamCache) responseHeaders.set("cache-control", upstreamCache);
+  else responseHeaders.set("cache-control", "no-store");
 
   // 204/205/304 responses must not carry a body.
   if (status === 204 || status === 205 || status === 304) {
     return new NextResponse(null, { status, headers: responseHeaders });
   }
 
-  const body = await upstream.text();
+  const body = Buffer.from(await upstream.arrayBuffer());
   return new NextResponse(body, {
     status,
     headers: responseHeaders,

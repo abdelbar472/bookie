@@ -123,6 +123,24 @@ export default async function AuthorPage({ params }: Props) {
             </div>
           </section>
         ) : null}
+
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              "@context": "https://schema.org",
+              "@type": "Person",
+              name,
+              url: `${(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/$/, "")}/authors/${encodeURIComponent(decoded)}`,
+              ...(books.length > 0 && {
+                works: books.map((book: any) => ({
+                  "@type": "Book",
+                  url: `${(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/$/, "")}/books/${encodeURIComponent(book.slug || book.id)}`,
+                })),
+              }),
+            }),
+          }}
+        />
       </div>
     );
   }
@@ -279,6 +297,34 @@ export default async function AuthorPage({ params }: Props) {
           </div>
         </section>
       ) : null}
+
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "Person",
+            name: author.name,
+            url: `${(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/$/, "")}/authors/${encodeURIComponent(author.slug || author.id)}`,
+            ...(author.bio && { description: author.bio }),
+            ...(author.birth_date && { birthDate: author.birth_date }),
+            ...(author.death_date && { deathDate: author.death_date }),
+            ...(author.wikipedia_url && { sameAs: [author.wikipedia_url] }),
+            ...(author.openlibrary_url && {
+              sameAs: [
+                ...(author.wikipedia_url ? [author.wikipedia_url] : []),
+                author.openlibrary_url,
+              ],
+            }),
+            ...(author.book_ids?.length && {
+              works: author.book_ids.map((bid: string) => ({
+                "@type": "Book",
+                url: `${(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/$/, "")}/books/${encodeURIComponent(bid)}`,
+              })),
+            }),
+          }),
+        }}
+      />
     </div>
   );
 }

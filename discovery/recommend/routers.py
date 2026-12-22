@@ -10,8 +10,7 @@ from ..schemas import (
     UserVectorRequest,
     UserVectorResponse,
 )
-from ..vector import recommend_books, require_qdrant, upsert_user_vector
-
+from ..vector import recommend_books, require_qdrant, upsert_user_vector, _get_popular_books
 router = APIRouter(prefix="/vectors", tags=["discovery-recommend"])
 
 
@@ -61,6 +60,24 @@ async def recommendations(
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
     return {"user_id": user_id, "count": len(items), "items": items}
+
+
+@router.get("/recommendations/popular", response_model=RecommendationResponse)
+async def recommendations_popular(
+    request: Request,
+    limit: int = Query(5, ge=1, le=50),
+    _: object = Depends(require_qdrant),
+):
+    """Return popular books as a fallback recommendation list."""
+    client_ip = request.client.host if request.client else "unknown"
+    key = f"recommendations:popular:{client_ip}"
+    if not recommend_limiter.allow(key):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Rate limit exceeded. Try again later.",
+        )
+    items = await _get_popular_books(limit)
+    return {"user_id": "anonymous", "count": len(items), "items": items}
 
 
 __all__ = ["router"]

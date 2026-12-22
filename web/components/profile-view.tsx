@@ -67,15 +67,20 @@ export default function ProfileView({
   const [followBusy, setFollowBusy] = useState(false);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [form, setForm] = useState(emptyForm);
   const [bookCache, setBookCache] = useState<BookTitleCache>({});
+  const bookCacheRef = useRef<BookTitleCache>({});
   const [newShelfName, setNewShelfName] = useState("");
   const [newShelfVisibility, setNewShelfVisibility] = useState("private");
   const [showNewShelfForm, setShowNewShelfForm] = useState(false);
   const [shelfBusy, setShelfBusy] = useState(false);
 
   const fetchBookTitle = useCallback(async (isbn: string) => {
-    if (bookCache[isbn]) return bookCache[isbn];
+    if (bookCacheRef.current[isbn]) return bookCacheRef.current[isbn];
+    // Cache the fallback immediately so missing/failing ISBNs are never re-requested.
+    const fallback = { title: isbn };
+    bookCacheRef.current[isbn] = fallback;
     try {
       const res = await fetch(`/api/bff/catalogue/books/${encodeURIComponent(isbn)}`);
       if (res.ok) {
@@ -85,21 +90,21 @@ export default function ProfileView({
           cover_url: book.cover_url,
           authors: book.authors,
         };
+        bookCacheRef.current[isbn] = data;
         setBookCache((prev) => ({ ...prev, [isbn]: data }));
         return data;
       }
     } catch {
       // ignore lookup failures
     }
-    return { title: isbn };
-  }, [bookCache]);
+    return fallback;
+  }, []);
 
   const loadAllBookTitles = useCallback(async (isbns: string[]) => {
     await Promise.all(isbns.map((isbn) => fetchBookTitle(isbn)));
   }, [fetchBookTitle]);
 
   const loadProgress = useCallback(async () => {
-    if (!profile) return;
     try {
       const res = await authFetch.current(`/api/bff/core/reading/progress/me?limit=50`);
       if (res.ok) {
@@ -110,12 +115,11 @@ export default function ProfileView({
     } catch {
       // progress list is optional; ignore failures
     }
-  }, [profile, authFetch, loadAllBookTitles]);
+  }, [authFetch, loadAllBookTitles]);
 
   const loadShelves = useCallback(async () => {
-    if (!profile) return;
     try {
-      const res = await authFetch.current(`/api/bff/core/shelves/me?limit=50`);
+      const res = await authFetch.current(`/api/bff/core/social/shelves/me?limit=50`);
       if (res.ok) {
         const data = (await res.json()) as Shelf[];
         setShelves(data);
@@ -123,10 +127,9 @@ export default function ProfileView({
     } catch {
       // shelves list is optional; ignore failures
     }
-  }, [profile, authFetch]);
+  }, [authFetch]);
 
   const loadReviews = useCallback(async () => {
-    if (!profile) return;
     try {
       const res = await authFetch.current(`/api/bff/core/social/reviews/me?limit=50`);
       if (res.ok) {
@@ -137,7 +140,7 @@ export default function ProfileView({
     } catch {
       // reviews list is optional; ignore failures
     }
-  }, [profile, authFetch, loadAllBookTitles]);
+  }, [authFetch, loadAllBookTitles]);
 
   useEffect(() => {
     if (!isReady) return;
@@ -230,7 +233,7 @@ export default function ProfileView({
     return () => {
       cancelled = true;
     };
-  }, [isReady, own, user?.id, username, profile, loadProgress, loadShelves, loadReviews]);
+  }, [isReady, own, user?.id, username, loadProgress, loadShelves, loadReviews]);
 
   const isOwn = (id: number) => Boolean(user && user.id === id);
 
@@ -264,6 +267,30 @@ export default function ProfileView({
       setActionError(err instanceof Error ? err.message : "Could not update follow.");
     } finally {
       setFollowBusy(false);
+    }
+  };
+
+  const uploadAvatar = async (file: File) => {
+    setUploadingAvatar(true);
+    setActionError("");
+    setNotice("");
+    try {
+      const body = new FormData();
+      body.append("file", file);
+      const res = await authFetch.current("/api/bff/core/me/avatar", {
+        method: "POST",
+        body,
+      });
+      if (!res.ok) throw new Error(await readError(res, "Could not upload your photo."));
+      const next = (await res.json()) as UserProfile;
+      setProfile(next);
+      setForm((current) => ({ ...current, avatar_url: next.avatar_url || "" }));
+      setNotice("Profile photo updated.");
+      await refreshUser();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Could not upload your photo.");
+    } finally {
+      setUploadingAvatar(false);
     }
   };
 
@@ -541,15 +568,53 @@ export default function ProfileView({
                 />
               </label>
             </div>
+            <div className="field">
+              <span>Profile photo</span>
+              <div className="avatar-upload-row">
+                <div
+                  className="avatar-upload-preview"
+                  aria-hidden="true"
+                  style={
+                    (form.avatar_url || profile.avatar_url)
+                      ? {
+                          backgroundImage: `url(${form.avatar_url || profile.avatar_url})`,
+                          backgroundSize: "cover",
+                          backgroundPosition: "center",
+                          color: "transparent",
+                        }
+                      : undefined
+                  }
+                >
+                  {initials(profile.full_name || profile.username)}
+                </div>
+                <div className="avatar-upload-controls">
+                  <label className="btn secondary btn-sm avatar-upload-btn">
+                    {uploadingAvatar ? "Uploading…" : "Upload photo"}
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/gif"
+                      className="sr-only"
+                      disabled={uploadingAvatar}
+                      onChange={(event) => {
+                        const file = event.target.files?.[0];
+                        if (file) void uploadAvatar(file);
+                        event.target.value = "";
+                      }}
+                    />
+                  </label>
+                  <span className="form-help">JPG, PNG, WEBP or GIF. Max 2 MB.</span>
+                </div>
+              </div>
+            </div>
             <label className="field">
-              <span>Avatar image URL</span>
+              <span>Avatar image URL (optional)</span>
               <input
                 className="input"
                 maxLength={255}
                 value={form.avatar_url}
                 onChange={(event) =>
                   setForm((current) => ({ ...current, avatar_url: event.target.value }))}
-                  placeholder="https://example.com/avatar.jpg"
+                placeholder="https://example.com/avatar.jpg"
               />
             </label>
             <div className="review-form-foot">

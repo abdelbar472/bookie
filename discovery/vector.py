@@ -302,8 +302,53 @@ async def upsert_user_vector(
     return {"user_id": user_id, "books_used": len(docs), "indexed": True}
 
 
+async def _get_popular_books(limit: int = 20) -> list[dict[str, Any]]:
+    """Fetch recent books from MongoDB catalogue as fallback recommendations."""
+    from .database import database
+
+    try:
+        cursor = database.books.find({}).sort("updated_at", -1).limit(limit * 3)
+        docs = await cursor.to_list(length=limit * 3)
+
+        results: list[dict[str, Any]] = []
+        seen_authors: dict[str, int] = {}
+        for doc in docs:
+            book_authors = doc.get("authors") or []
+            primary_author = book_authors[0] if book_authors else ""
+            if seen_authors.get(primary_author, 0) >= 2:
+                continue
+            seen_authors[primary_author] = seen_authors.get(primary_author, 0) + 1
+
+            results.append(
+                {
+                    "book_id": str(doc.get("_id") or doc.get("id") or ""),
+                    "score": 0.0,
+                    "title": doc.get("title"),
+                    "authors": book_authors,
+                    "description": doc.get("description"),
+                    "language": doc.get("language"),
+                    "series": doc.get("series"),
+                    "cover_url": doc.get("cover_url"),
+                    "url": doc.get("url"),
+                    "reason": "Popular right now",
+                }
+            )
+
+            if len(results) >= limit:
+                break
+
+        return results
+    except Exception as exc:
+        logger.warning("Could not fetch popular books: %s", exc)
+        return []
+
+
 async def recommend_books(user_id: str, limit: int = 5) -> list[dict[str, Any]]:
-    """Find books close to a stored user vector, excluding already-liked books."""
+    """Find books close to a stored user vector, excluding already-liked books.
+
+    Falls back to popular catalogue books when the user has no vector.
+    Applies author diversity (max 2 books per author) and builds reason strings.
+    """
     await ensure_collections()
     client = get_qdrant_client()
     user_records = await client.retrieve(
@@ -313,7 +358,7 @@ async def recommend_books(user_id: str, limit: int = 5) -> list[dict[str, Any]]:
         with_vectors=True,
     )
     if not user_records:
-        raise ValueError(f"User vector not found: {user_id}")
+        return await _get_popular_books(limit)
 
     record = user_records[0]
     vector = record.vector
@@ -321,7 +366,11 @@ async def recommend_books(user_id: str, limit: int = 5) -> list[dict[str, Any]]:
         vector = next(iter(vector.values()))
     vector = list(vector)
 
-    liked = (record.payload or {}).get("liked_book_ids") or []
+    liked = [str(item) for item in ((record.payload or {}).get("liked_book_ids") or []) if str(item).strip()]
+
+    # Fetch more candidates than needed for diversity filtering
+    fetch_limit = min(limit * 6, 200)
+
     query_filter = None
     if liked:
         query_filter = models.Filter(
@@ -337,11 +386,82 @@ async def recommend_books(user_id: str, limit: int = 5) -> list[dict[str, Any]]:
     response = await client.query_points(
         collection_name=settings.QDRANT_BOOKS_COLLECTION,
         query=vector,
-        limit=limit,
+        limit=fetch_limit,
         query_filter=query_filter,
         with_payload=True,
     )
-    return [_search_result(point) for point in response.points]
+
+    # Fetch liked book authors for reason building
+    liked_authors: set[str] = set()
+    if liked:
+        try:
+            liked_docs = await catalogue_client.get_books_by_ids(liked[:20])
+            for doc in liked_docs:
+                for author in doc.get("authors") or []:
+                    if author:
+                        liked_authors.add(author)
+        except Exception:
+            # Fallback to MongoDB if gRPC is unavailable
+            try:
+                from .database import database as _db
+                liked_docs = await _db.books.find(
+                    {"_id": {"$in": liked[:20]}}
+                ).to_list(length=20)
+                for doc in liked_docs:
+                    for author in doc.get("authors") or []:
+                        if author:
+                            liked_authors.add(author)
+            except Exception:
+                pass
+
+    results: list[dict[str, Any]] = []
+    author_count: dict[str, int] = {}
+
+    for point in response.points:
+        payload = dict(point.payload or {})
+        book_id = payload.get("book_id")
+        if not book_id:
+            continue
+
+        # Diversity: max 2 books per author
+        book_authors = payload.get("authors") or []
+        primary_author = book_authors[0] if book_authors else ""
+        current_count = author_count.get(primary_author, 0)
+        if current_count >= 2:
+            continue
+        author_count[primary_author] = current_count + 1
+
+        score = round(float(point.score), 6)
+
+        # Build reason based on author overlap with liked books
+        reason = "Recommended for you"
+        matching_authors = set(book_authors) & liked_authors
+        if matching_authors:
+            reason = f"By {', '.join(list(matching_authors)[:2])}, like your other reads"
+
+        results.append(
+            {
+                "book_id": str(book_id),
+                "score": score,
+                "title": payload.get("title"),
+                "authors": book_authors,
+                "description": payload.get("description"),
+                "language": payload.get("language"),
+                "series": payload.get("series"),
+                "cover_url": payload.get("cover_url"),
+                "url": payload.get("url"),
+                "reason": reason,
+            }
+        )
+
+        if len(results) >= limit:
+            break
+
+    # If Qdrant returned nothing useful, fall back to popular books
+    if not results:
+        return await _get_popular_books(limit)
+
+    return results
 
 
 async def answer_rag(question: str, limit: int = 5) -> dict[str, Any]:

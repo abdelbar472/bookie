@@ -5,8 +5,10 @@ auth module, and follow data directly from the follow module – all in-process.
 """
 
 import logging
+from pathlib import Path
+from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..auth.schemas import UserResponse
@@ -98,6 +100,83 @@ async def update_me(
         data.avatar_url,
         data.location,
         data.website,
+    )
+    return await _profile_response(
+        session,
+        current_user,
+        viewer_id=current_user.id,
+        include_private=True,
+    )
+
+
+AVATAR_DIR = Path(__file__).resolve().parent.parent / "data" / "uploads" / "avatars"
+MAX_AVATAR_BYTES = 2 * 1024 * 1024
+ALLOWED_AVATAR_TYPES = {
+    "image/jpeg": ".jpg",
+    "image/png": ".png",
+    "image/webp": ".webp",
+    "image/gif": ".gif",
+}
+
+
+@router.post("/me/avatar", response_model=ProfileResponse)
+async def upload_my_avatar(
+    file: UploadFile = File(...),
+    current_user: UserResponse = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),
+):
+    """Upload a profile photo for the current user."""
+    content_type = (file.content_type or "").lower().strip()
+    ext = ALLOWED_AVATAR_TYPES.get(content_type)
+    if not ext:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Avatar must be a JPEG, PNG, WEBP, or GIF image.",
+        )
+
+    data = await file.read(MAX_AVATAR_BYTES + 1)
+    if len(data) > MAX_AVATAR_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Avatar image must be 2 MB or smaller.",
+        )
+    if not data:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Avatar file is empty.",
+        )
+
+    signatures = {
+        ".jpg": (b"\xff\xd8\xff",),
+        ".png": (b"\x89PNG\r\n\x1a\n",),
+        ".gif": (b"GIF87a", b"GIF89a"),
+        ".webp": (b"RIFF",),
+    }
+    if not any(data.startswith(sig) for sig in signatures.get(ext, ())):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Uploaded file does not look like a valid image.",
+        )
+
+    AVATAR_DIR.mkdir(parents=True, exist_ok=True)
+    # Remove previous local avatar files for this user to avoid orphan buildup.
+    for old in AVATAR_DIR.glob(f"user-{current_user.id}-*"):
+        try:
+            old.unlink()
+        except OSError:
+            pass
+
+    filename = f"user-{current_user.id}-{uuid4().hex}{ext}"
+    (AVATAR_DIR / filename).write_bytes(data)
+
+    avatar_url = f"/api/bff/core/uploads/avatars/{filename}"
+    await update_profile(
+        session,
+        current_user.id,
+        bio=None,
+        avatar_url=avatar_url,
+        location=None,
+        website=None,
     )
     return await _profile_response(
         session,

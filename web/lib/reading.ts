@@ -206,6 +206,17 @@ export const readingApi = {
       method: "GET",
     }, authFetch);
   },
+
+  getSimilarBooks: (
+    isbn: string,
+    limit = 10,
+  ) => {
+    const q = new URLSearchParams({ limit: String(limit) });
+    return readingFetch<RecommendationResponse[]>(
+      `books/${encodeURIComponent(isbn)}/similar?${q.toString()}`,
+      { method: "GET" },
+    );
+  },
 };
 
 export function formatPercent(p: number | null | undefined) {

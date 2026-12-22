@@ -4,12 +4,18 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/app/auth-context";
 import BookCard from "@/components/book-card";
-import {
-  formatPercent,
-  formatStatus,
-  readingApi,
-  type RecommendationResponse,
-} from "@/lib/reading";
+
+type RecommendationItem = {
+  book_id: string;
+  score: number;
+  title: string;
+  authors: string[];
+  description?: string | null;
+  language: string;
+  cover_url?: string | null;
+  url?: string | null;
+  reason?: string;
+};
 
 export function Recommendations({
   isbn,
@@ -21,7 +27,7 @@ export function Recommendations({
   className?: string;
 }) {
   const { user, authenticatedFetch } = useAuth();
-  const [items, setItems] = useState<Array<RecommendationResponse & { book: any }>>([]);
+  const [items, setItems] = useState<RecommendationItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -31,33 +37,40 @@ export function Recommendations({
       setLoading(true);
       try {
         if (!user) {
-          setItems([]);
+          // Not signed in – use semantic search by title/authors instead
+          const res = await fetch(
+            `/api/bff/discovery/vectors/books/search?q=${encodeURIComponent(title)}&limit=12`,
+            { cache: "no-store" },
+          );
+          if (res.ok) {
+            const data = await res.json();
+            setItems((data.items || []).map((item: any) => ({
+              ...item,
+              isbn: item.book_id,
+            })));
+          }
           setLoading(false);
           return;
         }
-        const recs = await readingApi.getRecommendations(authenticatedFetch, 12);
-        // Fetch book details for each recommended ISBN in parallel
-        const enriched = await Promise.all(
-          recs.map(async (rec) => {
-            try {
-              const res = await fetch(
-                `/api/bff/catalogue/books/${encodeURIComponent(rec.isbn)}`,
-              );
-              const book = res.ok ? (await res.json()) : null;
-              return { ...rec, book };
-            } catch {
-              return { ...rec, book: null };
-            }
-          }),
+
+        // Signed in – get personalized recommendations from discovery service
+        const res = await authenticatedFetch(
+          `/api/bff/discovery/vectors/recommendations?user_id=${user.id}&limit=12`,
         );
-        setItems(enriched);
+        if (res.ok) {
+          const data = await res.json();
+          setItems((data.items || []).map((item: any) => ({
+            ...item,
+            isbn: item.book_id,
+          })));
+        }
       } catch {
         setError("Unable to load recommendations");
       } finally {
         setLoading(false);
       }
     })();
-  }, [user, authenticatedFetch]);
+  }, [user, authenticatedFetch, title]);
 
   // Track view of this book
   useEffect(() => {
@@ -65,7 +78,10 @@ export function Recommendations({
     (async () => {
       if (!user) return;
       try {
-        await readingApi.recordView(isbn, authenticatedFetch);
+        await authenticatedFetch(
+          `/api/bff/core/reading/view/${encodeURIComponent(isbn)}`,
+          { method: "POST" },
+        );
       } catch {
         // View tracking is non-critical; ignore failures
       }
@@ -80,11 +96,7 @@ export function Recommendations({
 
       {loading ? (
         <p className="muted">Loading recommendations…</p>
-      ) : !user ? (
-        <p className="muted">
-          Sign in to get personalized recommendations based on what you read.
-        </p>
-      ) : items.length === 0 ? (
+      ) : !user && items.length === 0 ? (
         <div className="empty-state">
           <span className="empty-icon" aria-hidden="true">✨</span>
           <h3>No recommendations yet</h3>
@@ -97,17 +109,20 @@ export function Recommendations({
         </div>
       ) : (
         <div className="book-grid">
-          {items.map((rec) => (
-            <div key={rec.isbn} className="rec-card">
-              {rec.book ? (
-                <BookCard key={rec.isbn} book={rec.book} />
-              ) : (
-                <div className="book-card skeleton">
-                  <div className="skeleton-cover" />
-                  <div className="skeleton-text" style={{ width: "70%" }} />
-                  <div className="skeleton-text short" />
-                </div>
-              )}
+          {items.map((item) => (
+            <div key={item.book_id} className="rec-card">
+              <BookCard
+                key={item.book_id}
+                book={{
+                  id: item.book_id,
+                  title: item.title,
+                  authors: item.authors,
+                  language: item.language,
+                  cover_url: item.cover_url,
+                  rating: item.score,
+                }}
+              />
+              <div className="rec-reason">{item.reason || "Recommended for you"}</div>
             </div>
           ))}
         </div>

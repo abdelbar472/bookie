@@ -127,7 +127,20 @@ export default function Nav() {
               aria-label={`Open ${user.username}'s profile`}
             >
               <span className="user-name">{user.full_name || user.username}</span>
-              <span className="avatar" aria-hidden="true">
+              <span
+                className="avatar"
+                aria-hidden="true"
+                style={
+                  user.avatar_url
+                    ? {
+                        backgroundImage: `url(${user.avatar_url})`,
+                        backgroundSize: "cover",
+                        backgroundPosition: "center",
+                        color: "transparent",
+                      }
+                    : undefined
+                }
+              >
                 {initials(user.full_name || user.username)}
               </span>
             </Link>

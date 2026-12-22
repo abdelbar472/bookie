@@ -1467,9 +1467,43 @@ img {
 .review-head {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 6px 14px;
+}
+.review-byline {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin-left: auto;
+}
+.review-author {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  color: var(--fg-soft);
+  font-size: 13px;
+  font-weight: 600;
+}
+.review-author:hover {
+  color: var(--accent);
+  text-decoration: none;
+}
+.byline-avatar {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: linear-gradient(140deg, var(--brand-orange), var(--brand-green));
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  overflow: hidden;
 }
 .review-title {
   margin: 0;
@@ -1552,6 +1586,7 @@ img {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  margin-left: auto;
   color: var(--fg);
   font-size: 13px;
   font-weight: 600;
@@ -1561,6 +1596,7 @@ img {
   text-decoration: none;
 }
 .comment-avatar {
+  flex: none;
   display: inline-grid;
   place-items: center;
   width: 25px;
@@ -1571,6 +1607,7 @@ img {
   font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.02em;
+  overflow: hidden;
 }
 .comment-meta {
   color: var(--muted);
@@ -1676,6 +1713,36 @@ img {
   border-radius: 50%;
   border: 3px solid var(--surface-2);
   box-shadow: var(--shadow-md);
+}
+.avatar-upload-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 8px;
+}
+.avatar-upload-preview {
+  flex: none;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(140deg, var(--brand-orange), var(--brand-green));
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: 1.4rem;
+  font-weight: 800;
+  border: 2px solid var(--border);
+  box-shadow: var(--shadow-sm);
+}
+.avatar-upload-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.avatar-upload-btn {
+  cursor: pointer;
 }
 .profile-meta {
   display: flex;
