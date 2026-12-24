@@ -1,7 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useAuth } from "@/app/auth-context";
+import {
+  type Shelf,
+  type ShelfBookItem,
+  getShelfBooks,
+  listUserShelves,
+} from "@/lib/social";
 
 type CardState = {
   type: string;
@@ -18,6 +25,7 @@ type CardState = {
   shelf: string;
   count: string;
   cover: string;
+  coverUrls: string;
   isbn: string;
   quote: string;
   date: string;
@@ -27,26 +35,67 @@ type CardState = {
   liked: string;
 };
 
+type CardType = {
+  id: string;
+  label: string;
+  icon: string;
+  description: string;
+};
+
+const CARD_TYPES: CardType[] = [
+  {
+    id: "book-finish",
+    label: "Book finished",
+    icon: "✅",
+    description: "Share that you finished reading a book.",
+  },
+  {
+    id: "comment",
+    label: "Comment / reply",
+    icon: "💬",
+    description: "Share a review quote or comment on a book.",
+  },
+  {
+    id: "shelf",
+    label: "Shelf",
+    icon: "📚",
+    description: "Share a shelf and the books inside it.",
+  },
+  {
+    id: "goal",
+    label: "Reading goal",
+    icon: "🎯",
+    description: "Share a reading goal milestone.",
+  },
+];
+
 export default function ShareCardClient({
   initial,
 }: {
   initial: Partial<CardState>;
 }) {
+  const { user, authenticatedFetch, isReady } = useAuth();
+  const authFetchRef = useRef(authenticatedFetch);
+  useEffect(() => {
+    authFetchRef.current = authenticatedFetch;
+  }, [authenticatedFetch]);
+
   const [card, setCard] = useState<CardState>({
     type: initial.type || (initial.quote ? "comment" : "book-finish"),
     title: initial.title || "",
     bookId: initial.bookId || "",
     author: initial.author || "",
     bookAuthor: initial.bookAuthor || "",
-    username: initial.username || "",
+    username: initial.username || (user?.username || ""),
     usernameUrl: initial.usernameUrl || "",
     bookUrl: initial.bookUrl || "",
     authorUrl: initial.authorUrl || "",
-    avatarUrl: initial.avatarUrl || "",
+    avatarUrl: initial.avatarUrl || (user?.avatar_url || null),
     rating: initial.rating || "",
     shelf: initial.shelf || "",
     count: initial.count || "",
     cover: initial.cover || "",
+    coverUrls: "",
     isbn: initial.isbn || "",
     quote: initial.quote || "",
     date: initial.date || "",
@@ -61,9 +110,70 @@ export default function ShareCardClient({
   const [copied, setCopied] = useState<"image" | "page" | null>(null);
   const [shareStatus, setShareStatus] = useState("");
 
+  // Shelf picker state
+  const [shelves, setShelves] = useState<Shelf[]>([]);
+  const [selectedShelf, setSelectedShelf] = useState<Shelf | null>(null);
+  const [shelfBooks, setShelfBooks] = useState<ShelfBookItem[]>([]);
+  const [shelfLoading, setShelfLoading] = useState(false);
+  const [shelfError, setShelfError] = useState("");
+
   useEffect(() => {
     setOrigin(window.location.origin);
   }, []);
+
+  // Load user's shelves when shelf card type is selected and user is ready
+  useEffect(() => {
+    if (card.type !== "shelf" || !isReady || !user) return;
+    let cancelled = false;
+    (async () => {
+      setShelfLoading(true);
+      setShelfError("");
+      try {
+        const res = await authFetchRef.current(
+          `/api/bff/core/social/shelves/me?limit=50`
+        );
+        if (!res.ok) throw new Error("Could not load shelves.");
+        const data = (await res.json()) as Shelf[];
+        if (cancelled) return;
+        setShelves(data);
+        if (data.length > 0 && !selectedShelf) {
+          setSelectedShelf(data[0]);
+        }
+      } catch (err) {
+        if (cancelled) return;
+        setShelfError(err instanceof Error ? err.message : "Could not load shelves.");
+      } finally {
+        if (!cancelled) setShelfLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [card.type, isReady, user, selectedShelf]);
+
+  // Load books for the selected shelf
+  useEffect(() => {
+    if (!selectedShelf || !isReady) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const data = await getShelfBooks(authFetchRef.current, selectedShelf.id, 0, 20);
+        if (cancelled) return;
+        setShelfBooks(data.items);
+        setCard((prev) => ({
+          ...prev,
+          shelf: selectedShelf.name,
+          count: String(data.total || data.items.length),
+          coverUrls: "",
+        }));
+      } catch {
+        // ignore shelf book load failures; card can still be shared with just name
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedShelf, isReady]);
 
   const buildParams = useCallback(() => {
     const params = new URLSearchParams();
@@ -81,6 +191,7 @@ export default function ShareCardClient({
     if (card.shelf) params.set("shelf", card.shelf);
     if (card.count) params.set("count", card.count);
     if (card.cover) params.set("cover", card.cover);
+    if (card.coverUrls) params.set("coverUrls", card.coverUrls);
     if (card.isbn) params.set("isbn", card.isbn);
     if (card.replies) params.set("replies", card.replies);
     if (card.likes) params.set("likes", card.likes);
@@ -105,7 +216,16 @@ export default function ShareCardClient({
     ? card.quote
       ? `“${card.quote.slice(0, 140)}” — on ${card.title || "Bookie"}`
       : `A comment on ${card.title || "Bookie"}`
-    : `Just finished "${card.title}" by ${card.author}!`;
+    : isShelf
+      ? `My shelf “${card.shelf}” — ${card.count || "0"} books on Bookie`
+      : `Just finished "${card.title}" by ${card.author}!`;
+
+  const setType = useCallback((type: string) => {
+    setCard((prev) => ({ ...prev, type }));
+    if (type === "shelf" && shelves.length === 0 && isReady && user) {
+      // shelves will be loaded by the useEffect above
+    }
+  }, [shelves.length, isReady, user]);
 
   const downloadCard = useCallback(() => {
     const link = document.createElement("a");
@@ -131,7 +251,6 @@ export default function ShareCardClient({
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") return;
     }
-    // Fallback: copy the direct self-contained SVG image URL.
     try {
       await navigator.clipboard.writeText(ogUrl);
       setCopied("image");
@@ -152,166 +271,339 @@ export default function ShareCardClient({
     }
   }, []);
 
+  const field = (id: keyof CardState, label: string, placeholder?: string, type: "text" | "textarea" | "number" = "text") => {
+    if (type === "textarea") {
+      return (
+        <div className="form-field" key={id}>
+          <label className="form-label">{label}</label>
+          <textarea
+            className="form-input"
+            value={card[id] ?? ""}
+            placeholder={placeholder}
+            rows={3}
+            onChange={(e) => setCard((prev) => ({ ...prev, [id]: e.target.value }))}
+          />
+        </div>
+      );
+    }
+    return (
+      <div className="form-field" key={id}>
+        <label className="form-label">{label}</label>
+        <input
+          type={type}
+          className="form-input"
+          value={card[id] ?? ""}
+          placeholder={placeholder}
+          onChange={(e) => setCard((prev) => ({ ...prev, [id]: e.target.value }))}
+        />
+      </div>
+    );
+  };
+
   return (
-    <div>
+    <div className="share-card-page">
       <nav className="breadcrumb" aria-label="Breadcrumb">
         <Link href="/">Home</Link>
         <span className="sep">/</span>
-        <span>Share</span>
+        <span>Shareable Reading Card</span>
       </nav>
 
       <div className="page-head">
         <h1>Shareable Reading Card</h1>
         <p className="muted">
-          A complete image with the book cover, your rating, like, and note —
-          share the card itself on Instagram, TikTok, X, or Reddit.
+          Design a card image with your book cover, rating, and note — share it on
+          Instagram, TikTok, X, or Reddit.
         </p>
       </div>
 
-      <div className="panel share-card-preview">
-        <div className="share-card-head">
-          <h2>Preview</h2>
-          <div className="share-card-actions">
+      <div className="share-layout">
+        {/* Preview column */}
+        <div className="preview-column">
+          <div className="panel share-card-preview">
+            <div className="share-card-head">
+              <h2>Preview</h2>
+              <div className="share-card-actions">
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={shareImage}
+                  disabled={!canShare}
+                >
+                  📤 Share card image
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-ghost"
+                  onClick={downloadCard}
+                  disabled={!canShare}
+                >
+                  📥 Download image
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-ghost"
+                  onClick={() => copyLink(ogUrl, "image")}
+                  disabled={!canShare}
+                >
+                  {copied === "image" ? "✓ Image link copied" : "🔗 Copy image link"}
+                </button>
+              </div>
+            </div>
+            <a
+              href={ogPath}
+              download={downloadName}
+              className="share-card-image-link"
+              title="Click to download the card image"
+            >
+              <img
+                src={ogPath}
+                alt="Reading card"
+                style={{ maxWidth: "100%", height: "auto", borderRadius: 12 }}
+              />
+            </a>
+            {shareStatus ? <p className="form-help" role="status">{shareStatus}</p> : null}
+          </div>
+
+          {canShare && (
+            <div className="panel">
+              <div className="share-card-head">
+                <h2>Share the card</h2>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-ghost"
+                  onClick={() => copyLink(pageUrl, "page")}
+                >
+                  {copied === "page" ? "✓ Page link copied" : "🔗 Copy page link"}
+                </button>
+              </div>
+              <div className="share-buttons">
+                <a
+                  href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(ogUrl)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn btn-ghost"
+                >
+                  Share on X
+                </a>
+                <a
+                  href={`https://www.instagram.com?url=${encodeURIComponent(ogUrl)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn btn-ghost"
+                >
+                  Share on Instagram
+                </a>
+                <a
+                  href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(ogUrl)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn btn-ghost"
+                >
+                  Share on Facebook
+                </a>
+                <a
+                  href={`https://www.reddit.com/submit?url=${encodeURIComponent(ogUrl)}&title=${encodeURIComponent(shareText)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn btn-ghost"
+                >
+                  Share on Reddit
+                </a>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Options column */}
+        <div className="options-column">
+          {!canShare && (
+            <div className="panel empty-state">
+              <span className="empty-icon" aria-hidden="true">📖</span>
+              <h2>No card configured yet</h2>
+              <p>
+                Choose a card type below and fill in the details to generate a
+                shareable card.
+              </p>
+            </div>
+          )}
+
+          <div className="panel">
+            <h2>Card type</h2>
+            <div className="card-type-grid">
+              {CARD_TYPES.map((t) => {
+                const active = card.type === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    className={`card-type-btn${active ? " active" : ""}`}
+                    onClick={() => setType(t.id)}
+                    title={t.description}
+                  >
+                    <span className="card-type-icon">{t.icon}</span>
+                    <div className="card-type-info">
+                      <span className="card-type-label">{t.label}</span>
+                      <span className="card-type-desc">{t.description}</span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {isComment && (
+            <div className="panel">
+              <h2>Comment / reply</h2>
+              {field("quote", "Quote", "A thematic reference by Paul Parsons…", "textarea")}
+              {field("title", "Book title", "Science in 100 Key Breakthroughs")}
+              {field("bookAuthor", "Book author", "Paul Parsons")}
+              {field("author", "Your name", "Bob Booklover")}
+              {field("username", "Username", "bob_booklover")}
+              {field("date", "Date", "Dec 24, 2026")}
+              {field("rating", "Rating (0-5)", "", "number")}
+              <div className="form-field">
+                <label className="form-label">Replies</label>
+                <input
+                  className="form-input"
+                  type="number"
+                  value={card.replies}
+                  onChange={(e) => setCard((prev) => ({ ...prev, replies: e.target.value }))}
+                />
+              </div>
+              <div className="form-field">
+                <label className="form-label">Likes</label>
+                <input
+                  className="form-input"
+                  type="number"
+                  value={card.likes}
+                  onChange={(e) => setCard((prev) => ({ ...prev, likes: e.target.value }))}
+                />
+              </div>
+              <p className="form-hint">
+                Tip: clean up the author name (e.g. “Paul Parsons” instead of
+                “Parsons, Paul, 1971-”) and remove subtitles from the title for a
+                cleaner card.
+              </p>
+            </div>
+          )}
+
+          {isShelf && (
+            <div className="panel">
+              <h2>Shelf</h2>
+              {shelfLoading ? (
+                <div className="shelf-loading">Loading your shelves…</div>
+              ) : shelfError ? (
+                <div className="shelf-error">{shelfError}</div>
+              ) : shelves.length === 0 ? (
+                <div className="shelf-empty">
+                  <p>You don't have any shelves yet.</p>
+                  <p className="form-hint">
+                    Create a shelf from a book page or your profile, then come
+                    back here to share it.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <div className="form-field">
+                    <label className="form-label">Choose a shelf</label>
+                    <div className="shelf-picker">
+                      {shelves.map((s) => {
+                        const active = selectedShelf?.id === s.id;
+                        return (
+                          <button
+                            key={s.id}
+                            type="button"
+                            className={`shelf-picker-item${active ? " active" : ""}`}
+                            onClick={() => setSelectedShelf(s)}
+                          >
+                            <div className="shelf-picker-name">{s.name}</div>
+                            <div className="shelf-picker-meta">
+                              {s.visibility} • created {new Date(s.created_at).toLocaleDateString()}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  {selectedShelf && (
+                    <div className="shelf-books-preview">
+                      <h3>Books in “{selectedShelf.name}”</h3>
+                      <div className="shelf-book-grid">
+                        {shelfBooks.length === 0 ? (
+                          <p className="form-hint">No books in this shelf yet.</p>
+                        ) : (
+                          shelfBooks.map((b) => (
+                            <div key={b.id} className="shelf-book-item">
+                              <div className="shelf-book-cover-empty">📖</div>
+                              <div className="shelf-book-info">
+                                <div className="shelf-book-title">{b.title || "Unknown title"}</div>
+                                <div className="shelf-book-author">{b.author_name || "Unknown author"}</div>
+                              </div>
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+
+          {isBookFinish && (
+            <div className="panel">
+              <h2>Book finished</h2>
+              {field("title", "Book title", "Science in 100 Key Breakthroughs")}
+              {field("author", "Book author", "Paul Parsons")}
+              {field("rating", "Rating (0-5)", "", "number")}
+              {field("username", "Your username", "bob_booklover")}
+              {field("date", "Date", "Dec 24, 2026")}
+            </div>
+          )}
+
+          {isGoal && (
+            <div className="panel">
+              <h2>Reading goal</h2>
+              {field("count", "Number of books", "12", "number")}
+              {field("username", "Your username", "bob_booklover")}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {!canShare ? null : (
+        <div className="panel share-meta">
+          <h3>Card link</h3>
+          <div className="link-copy">
+            <input
+              className="form-input"
+              readOnly
+              value={pageUrl}
+            />
             <button
               type="button"
               className="btn btn-sm"
-              onClick={shareImage}
-              disabled={!canShare}
-            >
-              📤 Share card image
-            </button>
-            <button
-              type="button"
-              className="btn btn-sm btn-ghost"
-              onClick={downloadCard}
-              disabled={!canShare}
-            >
-              📥 Download image
-            </button>
-            <button
-              type="button"
-              className="btn btn-sm btn-ghost"
-              onClick={() => copyLink(ogUrl, "image")}
-              disabled={!canShare}
-            >
-              {copied === "image" ? "✓ Image link copied" : "🔗 Copy image link"}
-            </button>
-          </div>
-        </div>
-        <a
-          href={ogPath}
-          download={downloadName}
-          className="share-card-image-link"
-          title="Click to download the card image"
-        >
-          <img
-            src={ogPath}
-            alt="Reading card"
-            style={{ maxWidth: "100%", height: "auto", borderRadius: 12 }}
-          />
-        </a>
-        {shareStatus ? <p className="form-help" role="status">{shareStatus}</p> : null}
-      </div>
-
-      <div className="panel">
-        <h2>Card options</h2>
-        <div className="share-options">
-          <button
-            type="button"
-            className={`btn btn-ghost${isBookFinish ? " active" : ""}`}
-            onClick={() => setCard((prev) => ({ ...prev, type: "book-finish" }))}
-          >
-            Book finished
-          </button>
-          <button
-            type="button"
-            className={`btn btn-ghost${isComment ? " active" : ""}`}
-            onClick={() =>
-              setCard((prev) => ({
-                ...prev,
-                type: prev.reply === "1" || prev.reply === "true" ? "reply" : "comment",
-              }))
-            }
-            disabled={!card.quote}
-          >
-            Comment / reply
-          </button>
-          <button
-            type="button"
-            className={`btn btn-ghost${isShelf ? " active" : ""}`}
-            onClick={() => setCard((prev) => ({ ...prev, type: "shelf" }))}
-          >
-            Shelf created
-          </button>
-          <button
-            type="button"
-            className={`btn btn-ghost${isGoal ? " active" : ""}`}
-            onClick={() => setCard((prev) => ({ ...prev, type: "goal" }))}
-          >
-            Reading goal
-          </button>
-        </div>
-      </div>
-
-      {canShare ? (
-        <div className="panel">
-          <div className="share-card-head">
-            <h2>Share the card</h2>
-            <button
-              type="button"
-              className="btn btn-sm btn-ghost"
               onClick={() => copyLink(pageUrl, "page")}
             >
-              {copied === "page" ? "✓ Page link copied" : "🔗 Copy page link"}
+              Copy page link
             </button>
           </div>
-          <div className="share-buttons">
-            <a
-              href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(ogUrl)}`}
-              target="_blank"
-              rel="noreferrer"
-              className="btn btn-ghost"
+          <div className="link-copy">
+            <input
+              className="form-input"
+              readOnly
+              value={ogUrl}
+            />
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => copyLink(ogUrl, "image")}
             >
-              Share on X
-            </a>
-            <a
-              href={`https://www.instagram.com?url=${encodeURIComponent(ogUrl)}`}
-              target="_blank"
-              rel="noreferrer"
-              className="btn btn-ghost"
-            >
-              Share on Instagram
-            </a>
-            <a
-              href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(ogUrl)}`}
-              target="_blank"
-              rel="noreferrer"
-              className="btn btn-ghost"
-            >
-              Share on Facebook
-            </a>
-            <a
-              href={`https://www.reddit.com/submit?url=${encodeURIComponent(ogUrl)}&title=${encodeURIComponent(shareText)}`}
-              target="_blank"
-              rel="noreferrer"
-              className="btn btn-ghost"
-            >
-              Share on Reddit
-            </a>
+              Copy image URL
+            </button>
           </div>
         </div>
-      ) : null}
-
-      {!canShare ? (
-        <div className="panel empty-state">
-          <span className="empty-icon" aria-hidden="true">📖</span>
-          <h2>No card configured yet</h2>
-          <p>
-            Navigate from a book page, review, comment, or reply to auto-generate
-            a shareable card.
-          </p>
-        </div>
-      ) : null}
+      )}
     </div>
   );
 }
