@@ -52,6 +52,7 @@ function languageLabel(language?: string | null) {
 function CoverFallback({ title }: { title: string }) {
   return (
     <div className="cover-fallback">
+      <span className="cover-kicker">Bookie • no cover</span>
       <span className="cover-initial" aria-hidden="true">
         {title.trim().slice(0, 1).toUpperCase() || "?"}
       </span>

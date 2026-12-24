@@ -6,6 +6,7 @@ import Link from "next/link";
 type CardState = {
   type: string;
   title: string;
+  bookId: string;
   author: string;
   bookAuthor: string;
   username: string;
@@ -13,6 +14,7 @@ type CardState = {
   shelf: string;
   count: string;
   cover: string;
+  isbn: string;
   quote: string;
   date: string;
   reply: string;
@@ -27,6 +29,7 @@ export default function ShareCardClient({
   const [card, setCard] = useState<CardState>({
     type: initial.type || (initial.quote ? "comment" : "book-finish"),
     title: initial.title || "",
+    bookId: initial.bookId || "",
     author: initial.author || "",
     bookAuthor: initial.bookAuthor || "",
     username: initial.username || "",
@@ -34,6 +37,7 @@ export default function ShareCardClient({
     shelf: initial.shelf || "",
     count: initial.count || "",
     cover: initial.cover || "",
+    isbn: initial.isbn || "",
     quote: initial.quote || "",
     date: initial.date || "",
     reply: initial.reply || "",
@@ -42,16 +46,18 @@ export default function ShareCardClient({
   const [origin, setOrigin] = useState(
     process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") || ""
   );
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<"image" | "page" | null>(null);
+  const [shareStatus, setShareStatus] = useState("");
 
   useEffect(() => {
     setOrigin(window.location.origin);
   }, []);
 
-  const ogPath = useMemo(() => {
+  const buildParams = useCallback(() => {
     const params = new URLSearchParams();
     params.set("type", card.type);
     if (card.title) params.set("title", card.title);
+    if (card.bookId) params.set("bookId", card.bookId);
     if (card.author) params.set("author", card.author);
     if (card.bookAuthor) params.set("bookAuthor", card.bookAuthor);
     if (card.username) params.set("username", card.username);
@@ -59,34 +65,20 @@ export default function ShareCardClient({
     if (card.shelf) params.set("shelf", card.shelf);
     if (card.count) params.set("count", card.count);
     if (card.cover) params.set("cover", card.cover);
+    if (card.isbn) params.set("isbn", card.isbn);
     if (card.quote) params.set("quote", card.quote);
     if (card.date) params.set("date", card.date);
     if (card.reply) params.set("reply", card.reply);
     if (card.liked) params.set("liked", card.liked);
-    return `/api/og/reading-card?${params.toString()}`;
+    return params;
   }, [card]);
 
-  const pagePath = useMemo(() => {
-    const params = new URLSearchParams();
-    params.set("type", card.type);
-    if (card.title) params.set("title", card.title);
-    if (card.author) params.set("author", card.author);
-    if (card.bookAuthor) params.set("bookAuthor", card.bookAuthor);
-    if (card.username) params.set("username", card.username);
-    if (card.rating) params.set("rating", card.rating);
-    if (card.shelf) params.set("shelf", card.shelf);
-    if (card.count) params.set("count", card.count);
-    if (card.cover) params.set("cover", card.cover);
-    if (card.quote) params.set("quote", card.quote);
-    if (card.date) params.set("date", card.date);
-    if (card.reply) params.set("reply", card.reply);
-    if (card.liked) params.set("liked", card.liked);
-    return `/share/reading-card?${params.toString()}`;
-  }, [card]);
-
+  const ogPath = `/api/og/reading-card?${buildParams().toString()}`;
+  const pagePath = `/share/reading-card?${buildParams().toString()}`;
   const ogUrl = `${origin}${ogPath}`;
-  const shareUrl = `${origin}${pagePath}`;
+  const pageUrl = `${origin}${pagePath}`;
   const canShare = Boolean(card.title || card.shelf || card.quote);
+  const downloadName = `${card.type}-${(card.title || card.shelf || "card").replace(/\s+/g, "-")}.svg`;
   const isComment = card.type === "comment" || card.type === "quote" || card.type === "reply";
   const isBookFinish = card.type === "book-finish";
   const isShelf = card.type === "shelf";
@@ -100,21 +92,47 @@ export default function ShareCardClient({
   const downloadCard = useCallback(() => {
     const link = document.createElement("a");
     link.href = ogPath;
-    link.download = `${card.type}-${(card.title || card.shelf || "card").replace(/\s+/g, "-")}.svg`;
+    link.download = downloadName;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-  }, [ogPath, card.type, card.title, card.shelf]);
+  }, [ogPath, downloadName]);
 
-  const copyLink = useCallback(async () => {
+  const shareImage = useCallback(async () => {
+    setShareStatus("");
     try {
-      await navigator.clipboard.writeText(shareUrl);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
-    } catch {
-      setCopied(false);
+      const res = await fetch(ogPath);
+      if (!res.ok) throw new Error("Could not build the card image.");
+      const blob = await res.blob();
+      const file = new File([blob], downloadName, { type: "image/svg+xml" });
+      const payload = { files: [file], title: card.title || "Bookie reading card", text: shareText };
+      if (navigator.share && (!navigator.canShare || navigator.canShare(payload))) {
+        await navigator.share(payload);
+        return;
+      }
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") return;
     }
-  }, [shareUrl]);
+    // Fallback: copy the direct self-contained SVG image URL.
+    try {
+      await navigator.clipboard.writeText(ogUrl);
+      setCopied("image");
+      setShareStatus("Image link copied — paste it anywhere to share the card.");
+    } catch {
+      downloadCard();
+      setShareStatus("Card image downloaded — attach it to any post or chat.");
+    }
+  }, [ogPath, downloadName, card.title, shareText, ogUrl, downloadCard]);
+
+  const copyLink = useCallback(async (value: string, kind: "image" | "page") => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(kind);
+      window.setTimeout(() => setCopied(null), 2000);
+    } catch {
+      setShareStatus("Could not copy the link.");
+    }
+  }, []);
 
   return (
     <div>
@@ -127,40 +145,54 @@ export default function ShareCardClient({
       <div className="page-head">
         <h1>Shareable Reading Card</h1>
         <p className="muted">
-          Generate a beautiful image to share your reading progress, reviews,
-          comments, and replies on Instagram, TikTok, X, or Reddit.
+          A complete image with the book cover, your rating, like, and note —
+          share the card itself on Instagram, TikTok, X, or Reddit.
         </p>
       </div>
 
       <div className="panel share-card-preview">
         <div className="share-card-head">
           <h2>Preview</h2>
-          <div className="profile-actions">
-            <button
-              type="button"
-              className="btn btn-sm btn-ghost"
-              onClick={copyLink}
-              disabled={!canShare}
-            >
-              {copied ? "✓ Link copied" : "🔗 Copy share link"}
-            </button>
+          <div className="share-card-actions">
             <button
               type="button"
               className="btn btn-sm"
+              onClick={shareImage}
+              disabled={!canShare}
+            >
+              📤 Share card image
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm btn-ghost"
               onClick={downloadCard}
               disabled={!canShare}
             >
               📥 Download image
             </button>
+            <button
+              type="button"
+              className="btn btn-sm btn-ghost"
+              onClick={() => copyLink(ogUrl, "image")}
+              disabled={!canShare}
+            >
+              {copied === "image" ? "✓ Image link copied" : "🔗 Copy image link"}
+            </button>
           </div>
         </div>
-        <div className="share-card-preview-img">
+        <a
+          href={ogPath}
+          download={downloadName}
+          className="share-card-image-link"
+          title="Click to download the card image"
+        >
           <img
             src={ogPath}
             alt="Reading card"
             style={{ maxWidth: "100%", height: "auto", borderRadius: 12 }}
           />
-        </div>
+        </a>
+        {shareStatus ? <p className="form-help" role="status">{shareStatus}</p> : null}
       </div>
 
       <div className="panel">
@@ -205,10 +237,19 @@ export default function ShareCardClient({
 
       {canShare ? (
         <div className="panel">
-          <h2>Share this card</h2>
+          <div className="share-card-head">
+            <h2>Share the card</h2>
+            <button
+              type="button"
+              className="btn btn-sm btn-ghost"
+              onClick={() => copyLink(pageUrl, "page")}
+            >
+              {copied === "page" ? "✓ Page link copied" : "🔗 Copy page link"}
+            </button>
+          </div>
           <div className="share-buttons">
             <a
-              href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(shareUrl)}`}
+              href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(ogUrl)}`}
               target="_blank"
               rel="noreferrer"
               className="btn btn-ghost"
@@ -216,7 +257,7 @@ export default function ShareCardClient({
               Share on X
             </a>
             <a
-              href={`https://www.instagram.com?url=${encodeURIComponent(shareUrl)}`}
+              href={`https://www.instagram.com?url=${encodeURIComponent(ogUrl)}`}
               target="_blank"
               rel="noreferrer"
               className="btn btn-ghost"
@@ -224,7 +265,7 @@ export default function ShareCardClient({
               Share on Instagram
             </a>
             <a
-              href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`}
+              href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(ogUrl)}`}
               target="_blank"
               rel="noreferrer"
               className="btn btn-ghost"
@@ -232,7 +273,7 @@ export default function ShareCardClient({
               Share on Facebook
             </a>
             <a
-              href={`https://www.reddit.com/submit?url=${encodeURIComponent(shareUrl)}&title=${encodeURIComponent(shareText)}`}
+              href={`https://www.reddit.com/submit?url=${encodeURIComponent(ogUrl)}&title=${encodeURIComponent(shareText)}`}
               target="_blank"
               rel="noreferrer"
               className="btn btn-ghost"

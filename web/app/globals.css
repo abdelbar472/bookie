@@ -865,21 +865,63 @@ img {
 }
 
 .cover-fallback {
+  position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  align-items: flex-start;
   height: 100%;
   padding: 14px;
   color: #fff;
+  overflow: hidden;
+}
+.cover-fallback::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 14%;
+  right: -58%;
+  width: 150%;
+  aspect-ratio: 1;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 50%;
+  box-shadow: 0 0 0 18px rgba(255, 255, 255, 0.045), 0 0 0 38px rgba(255, 255, 255, 0.035);
+}
+.cover-fallback::after {
+  content: "";
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  left: 14px;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.35);
+}
+.cover-kicker {
+  position: relative;
+  font-size: 0.52rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.78;
 }
 .cover-initial {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border: 1px solid rgba(255, 255, 255, 0.42);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
   font-family: var(--font-display);
-  font-size: 2.2rem;
+  font-size: 1.5rem;
   font-weight: 800;
   line-height: 1;
   opacity: 0.92;
 }
 .cover-title {
+  position: relative;
+  width: 100%;
   font-family: var(--font-display);
   font-size: 0.95rem;
   font-weight: 700;
@@ -2345,6 +2387,57 @@ img {
   margin-top: 4px;
 }
 
+.share-card-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin-top: 14px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.share-card-links a {
+  color: var(--accent);
+  font-weight: 700;
+}
+.share-card-preview {
+  overflow: hidden;
+}
+.share-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.share-card-head h2 {
+  margin: 0;
+}
+.share-card-actions,
+.share-options,
+.share-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+}
+.share-card-image-link {
+  display: block;
+  width: 100%;
+  border-radius: 14px;
+  overflow: hidden;
+  cursor: pointer;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+.share-card-image-link:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+}
+.share-card-image-link img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
 /* ---- Reviews list ---- */
 .reviews-list {
   display: flex;
@@ -2369,6 +2462,29 @@ img {
 .review-info {
   flex: 1;
   min-width: 0;
+}
+.review-book-cover {
+  flex: none;
+  width: 76px;
+}
+.review-book-cover .book-cover {
+  border-radius: var(--radius-sm);
+}
+.review-book-cover .cover-fallback {
+  padding: 8px;
+}
+.review-book-cover .cover-kicker {
+  font-size: 0.32rem;
+  letter-spacing: 0.08em;
+}
+.review-book-cover .cover-initial {
+  width: 28px;
+  height: 28px;
+  font-size: 1rem;
+}
+.review-book-cover .cover-title {
+  font-size: 0.55rem;
+  -webkit-line-clamp: 5;
 }
 .review-header {
   display: flex;
@@ -2502,6 +2618,19 @@ img {
     align-items: flex-start;
     gap: 12px;
   }
+  .review-card {
+    display: grid;
+    grid-template-columns: 60px minmax(0, 1fr);
+    column-gap: 12px;
+  }
+  .review-book-cover {
+    grid-row: 1 / span 2;
+    width: 60px;
+  }
+  .review-info,
+  .review-actions {
+    grid-column: 2;
+  }
   .progress-header,
   .shelf-header,
   .review-header {
@@ -2518,6 +2647,9 @@ img {
   .shelf-actions .btn,
   .review-actions .btn {
     width: 100%;
+  }
+  .review-actions {
+    width: auto;
   }
   .profile-section-head {
     flex-direction: column;

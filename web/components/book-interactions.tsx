@@ -63,12 +63,14 @@ function avatarStyle(avatarUrl?: string | null): CSSProperties | undefined {
 type ShareParams = {
   type?: string;
   title?: string;
+  bookId?: string;
   author?: string;
   bookAuthor?: string;
   username?: string;
   quote?: string;
   date?: string;
   cover?: string;
+  isbn?: string;
   reply?: string;
   rating?: string;
   liked?: string;
@@ -78,12 +80,14 @@ function shareCardHref(params: ShareParams): string {
   const search = new URLSearchParams();
   search.set("type", params.type || "comment");
   if (params.title) search.set("title", params.title);
+  if (params.bookId) search.set("bookId", params.bookId);
   if (params.author) search.set("author", params.author);
   if (params.bookAuthor) search.set("bookAuthor", params.bookAuthor);
   if (params.username) search.set("username", params.username);
   if (params.quote) search.set("quote", params.quote);
   if (params.date) search.set("date", params.date);
   if (params.cover) search.set("cover", params.cover);
+  if (params.isbn) search.set("isbn", params.isbn);
   if (params.reply) search.set("reply", params.reply);
   if (params.rating) search.set("rating", params.rating);
   if (params.liked) search.set("liked", params.liked);
@@ -95,6 +99,8 @@ function CommentByline({
   currentUserId,
   onDelete,
   bookTitle,
+  bookId,
+  bookIsbn,
   bookAuthor,
   bookCover,
   myRating,
@@ -104,6 +110,8 @@ function CommentByline({
   currentUserId: number | null;
   onDelete: (commentId: number) => void;
   bookTitle: string;
+  bookId: string;
+  bookIsbn: string;
   bookAuthor: string;
   bookCover: string;
   myRating: number | null;
@@ -139,12 +147,14 @@ function CommentByline({
           href={shareCardHref({
             type: "comment",
             title: bookTitle,
+            bookId,
             author: name,
             bookAuthor,
             username: author?.username || `reader-${comment.user_id}`,
             quote: comment.content,
             date: formatDate(comment.created_at),
             cover: bookCover,
+            isbn: bookIsbn,
             rating: myRating != null ? String(myRating) : "",
             liked: likedByMe ? "1" : "",
           })}
@@ -175,6 +185,8 @@ function ReviewComments({
   authFetch,
   onCountChange,
   bookTitle,
+  bookId,
+  bookIsbn,
   bookAuthor,
   bookCover,
   myRating,
@@ -186,6 +198,8 @@ function ReviewComments({
   authFetch: MutableRefObject<AuthFetch>;
   onCountChange: (reviewId: number, delta: number) => void;
   bookTitle: string;
+  bookId: string;
+  bookIsbn: string;
   bookAuthor: string;
   bookCover: string;
   myRating: number | null;
@@ -295,6 +309,8 @@ function ReviewComments({
               currentUserId={currentUserId}
               onDelete={deleteComment}
               bookTitle={bookTitle}
+              bookId={bookId}
+              bookIsbn={bookIsbn}
               bookAuthor={bookAuthor}
               bookCover={bookCover}
               myRating={myRating}
@@ -400,11 +416,15 @@ function StarRating({
 export default function BookInteractions({
   bookRef,
   bookTitle,
+  bookId,
+  bookIsbn = "",
   bookAuthor = "",
   bookCover = "",
 }: {
   bookRef: string;
   bookTitle: string;
+  bookId: string;
+  bookIsbn?: string;
   bookAuthor?: string;
   bookCover?: string;
 }) {
@@ -925,12 +945,14 @@ export default function BookInteractions({
                     href={shareCardHref({
                       type: "comment",
                       title: bookTitle,
+                      bookId,
                       author: displayName(review.author ?? { id: review.user_id }),
                       bookAuthor,
                       username: review.author?.username || `reader-${review.user_id}`,
                       quote: review.content,
                       date: formatDate(review.created_at),
                       cover: bookCover,
+                      isbn: bookIsbn,
                       rating: stats?.my_rating != null ? String(stats.my_rating) : "",
                       liked: stats?.liked_by_me ? "1" : "",
                     })}
@@ -957,6 +979,8 @@ export default function BookInteractions({
                   authFetch={authFetch}
                   onCountChange={updateReplyCount}
                   bookTitle={bookTitle}
+                  bookId={bookId}
+                  bookIsbn={bookIsbn}
                   bookAuthor={bookAuthor}
                   bookCover={bookCover}
                   myRating={stats?.my_rating ?? null}

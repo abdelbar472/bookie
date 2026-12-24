@@ -245,7 +245,7 @@ export default async function BookPage({ params }: Props) {
               Rate &amp; review
             </a>
             <a
-              href={`/share/reading-card?type=book-finish&title=${encodeURIComponent(book.title)}&author=${encodeURIComponent(book.authors?.join(", ") || "")}&cover=${encodeURIComponent(book.cover_url || "")}&rating=${book.rating ?? ""}`}
+              href={`/share/reading-card?type=book-finish&title=${encodeURIComponent(book.title)}&bookId=${encodeURIComponent(book.slug || book.id)}&author=${encodeURIComponent(book.authors?.join(", ") || "")}&cover=${encodeURIComponent(book.cover_url || "")}&isbn=${encodeURIComponent(book.isbn13 || book.isbn10 || "")}&rating=${book.rating ?? ""}`}
               className="btn secondary"
             >
               Share card →
@@ -360,6 +360,8 @@ export default async function BookPage({ params }: Props) {
           <BookInteractions
             bookRef={book.isbn13 || book.isbn10 || book.id}
             bookTitle={book.title}
+            bookId={book.slug || book.id}
+            bookIsbn={book.isbn13 || book.isbn10 || ""}
             bookAuthor={book.authors?.join(", ") || ""}
             bookCover={book.cover_url || ""}
           />

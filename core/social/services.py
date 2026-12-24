@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 from typing import Tuple
 
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .models import BookLike, BookRating, BookReview, ReviewLike, Shelf, ShelfItem
@@ -22,9 +23,21 @@ async def like_book(session: AsyncSession, user_id: int, isbn: str) -> BookLike:
 
     row = BookLike(user_id=user_id, isbn=isbn)
     session.add(row)
-    await session.commit()
-    await session.refresh(row)
-    return row
+    try:
+        await session.commit()
+        await session.refresh(row)
+        return row
+    except IntegrityError:
+        # Another request inserted the same like concurrently; return the row.
+        await session.rollback()
+        existing = (
+            await session.execute(
+                select(BookLike).where(BookLike.user_id == user_id, BookLike.isbn == isbn)
+            )
+        ).scalar_one_or_none()
+        if existing:
+            return existing
+        raise
 
 
 async def unlike_book(session: AsyncSession, user_id: int, isbn: str) -> bool:
@@ -50,13 +63,30 @@ async def upsert_rating(session: AsyncSession, user_id: int, isbn: str, rating: 
     if row:
         row.rating = rating
         row.updated_at = now
-    else:
-        row = BookRating(user_id=user_id, isbn=isbn, rating=rating, created_at=now, updated_at=now)
-        session.add(row)
+        await session.commit()
+        await session.refresh(row)
+        return row
 
-    await session.commit()
-    await session.refresh(row)
-    return row
+    row = BookRating(user_id=user_id, isbn=isbn, rating=rating, created_at=now, updated_at=now)
+    session.add(row)
+    try:
+        await session.commit()
+        await session.refresh(row)
+        return row
+    except IntegrityError:
+        await session.rollback()
+        row = (
+            await session.execute(
+                select(BookRating).where(BookRating.user_id == user_id, BookRating.isbn == isbn)
+            )
+        ).scalar_one_or_none()
+        if row:
+            row.rating = rating
+            row.updated_at = now
+            await session.commit()
+            await session.refresh(row)
+            return row
+        raise
 
 
 async def get_my_rating(session: AsyncSession, user_id: int, isbn: str) -> BookRating | None:

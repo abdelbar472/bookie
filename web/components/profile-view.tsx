@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/app/auth-context";
-import BookCard from "@/components/book-card";
+import BookCard, { BookCover } from "@/components/book-card";
 import {
   displayName,
   formatDate,
@@ -807,23 +807,22 @@ export default function ProfileView({
                   const book = bookCache[r.isbn];
                   return (
                     <div key={r.id} className="review-card">
+                      <div className="review-book-cover">
+                        <BookCover
+                          book={{
+                            title: book?.title || `#${r.isbn}`,
+                            authors: book?.authors,
+                            cover_url: book?.cover_url,
+                          }}
+                        />
+                      </div>
                       <div className="review-info">
                         <div className="review-header">
                           <h3 className="review-title">
                             {book?.title ? book.title : `#${r.isbn}`}
                           </h3>
                           <div className="review-meta">
-                            <span className="review-rating">
-                              {Array.from({ length: 5 }, (_, i) => (
-                                <span
-                                  key={i}
-                                  className={`review-star${i < (r.likes_count || 0) ? " filled" : ""}`}
-                                  aria-hidden="true"
-                                >
-                                  ★
-                                </span>
-                              ))}
-                            </span>
+                            <span className="pill">♥ {r.likes_count}</span>
                             <span className="review-date">{formatDate(r.created_at)}</span>
                           </div>
                         </div>
