@@ -2,3 +2,6 @@
 dummy_users.json
 .cache/buildx/
 .cache/
+
+.env
+.env.*
