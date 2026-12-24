@@ -70,6 +70,7 @@ type ShareParams = {
   usernameUrl?: string;
   bookUrl?: string;
   authorUrl?: string;
+  avatarUrl?: string;
   quote?: string;
   date?: string;
   cover?: string;
@@ -92,6 +93,7 @@ function shareCardHref(params: ShareParams): string {
   if (params.usernameUrl) search.set("usernameUrl", params.usernameUrl);
   if (params.bookUrl) search.set("bookUrl", params.bookUrl);
   if (params.authorUrl) search.set("authorUrl", params.authorUrl);
+  if (params.avatarUrl) search.set("avatarUrl", params.avatarUrl);
   if (params.quote) search.set("quote", params.quote);
   if (params.date) search.set("date", params.date);
   if (params.cover) search.set("cover", params.cover);
@@ -164,6 +166,7 @@ function CommentByline({
             usernameUrl: author ? `/users/${encodeURIComponent(author.username)}` : undefined,
             bookUrl: `/books/${encodeURIComponent(bookId)}`,
             authorUrl: bookAuthor ? `/authors/${encodeURIComponent(bookAuthor)}` : undefined,
+            avatarUrl: author?.avatar_url,
             quote: comment.content,
             date: formatDate(comment.created_at),
             cover: bookCover,
@@ -971,6 +974,7 @@ export default function BookInteractions({
                       authorUrl: bookAuthor
                         ? `/authors/${encodeURIComponent(bookAuthor)}`
                         : undefined,
+                      avatarUrl: review.author?.avatar_url,
                       quote: review.content,
                       date: formatDate(review.created_at),
                       cover: bookCover,

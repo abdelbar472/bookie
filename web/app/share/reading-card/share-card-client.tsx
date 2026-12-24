@@ -13,6 +13,7 @@ type CardState = {
   usernameUrl: string;
   bookUrl: string;
   authorUrl: string;
+  avatarUrl: string;
   rating: string;
   shelf: string;
   count: string;
@@ -41,6 +42,7 @@ export default function ShareCardClient({
     usernameUrl: initial.usernameUrl || "",
     bookUrl: initial.bookUrl || "",
     authorUrl: initial.authorUrl || "",
+    avatarUrl: initial.avatarUrl || "",
     rating: initial.rating || "",
     shelf: initial.shelf || "",
     count: initial.count || "",
@@ -74,6 +76,7 @@ export default function ShareCardClient({
     if (card.usernameUrl) params.set("usernameUrl", card.usernameUrl);
     if (card.bookUrl) params.set("bookUrl", card.bookUrl);
     if (card.authorUrl) params.set("authorUrl", card.authorUrl);
+    if (card.avatarUrl) params.set("avatarUrl", card.avatarUrl);
     if (card.rating) params.set("rating", card.rating);
     if (card.shelf) params.set("shelf", card.shelf);
     if (card.count) params.set("count", card.count);

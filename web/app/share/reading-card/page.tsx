@@ -11,6 +11,7 @@ type ShareCardParams = {
   usernameUrl?: string;
   bookUrl?: string;
   authorUrl?: string;
+  avatarUrl?: string;
   rating?: string;
   shelf?: string;
   count?: string;
