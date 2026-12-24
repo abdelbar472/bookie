@@ -10,6 +10,9 @@ type CardState = {
   author: string;
   bookAuthor: string;
   username: string;
+  usernameUrl: string;
+  bookUrl: string;
+  authorUrl: string;
   rating: string;
   shelf: string;
   count: string;
@@ -17,6 +20,8 @@ type CardState = {
   isbn: string;
   quote: string;
   date: string;
+  replies: string;
+  likes: string;
   reply: string;
   liked: string;
 };
@@ -33,6 +38,9 @@ export default function ShareCardClient({
     author: initial.author || "",
     bookAuthor: initial.bookAuthor || "",
     username: initial.username || "",
+    usernameUrl: initial.usernameUrl || "",
+    bookUrl: initial.bookUrl || "",
+    authorUrl: initial.authorUrl || "",
     rating: initial.rating || "",
     shelf: initial.shelf || "",
     count: initial.count || "",
@@ -40,6 +48,8 @@ export default function ShareCardClient({
     isbn: initial.isbn || "",
     quote: initial.quote || "",
     date: initial.date || "",
+    replies: initial.replies || "",
+    likes: initial.likes || "",
     reply: initial.reply || "",
     liked: initial.liked || "",
   });
@@ -61,11 +71,16 @@ export default function ShareCardClient({
     if (card.author) params.set("author", card.author);
     if (card.bookAuthor) params.set("bookAuthor", card.bookAuthor);
     if (card.username) params.set("username", card.username);
+    if (card.usernameUrl) params.set("usernameUrl", card.usernameUrl);
+    if (card.bookUrl) params.set("bookUrl", card.bookUrl);
+    if (card.authorUrl) params.set("authorUrl", card.authorUrl);
     if (card.rating) params.set("rating", card.rating);
     if (card.shelf) params.set("shelf", card.shelf);
     if (card.count) params.set("count", card.count);
     if (card.cover) params.set("cover", card.cover);
     if (card.isbn) params.set("isbn", card.isbn);
+    if (card.replies) params.set("replies", card.replies);
+    if (card.likes) params.set("likes", card.likes);
     if (card.quote) params.set("quote", card.quote);
     if (card.date) params.set("date", card.date);
     if (card.reply) params.set("reply", card.reply);

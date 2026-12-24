@@ -67,10 +67,15 @@ type ShareParams = {
   author?: string;
   bookAuthor?: string;
   username?: string;
+  usernameUrl?: string;
+  bookUrl?: string;
+  authorUrl?: string;
   quote?: string;
   date?: string;
   cover?: string;
   isbn?: string;
+  replies?: string;
+  likes?: string;
   reply?: string;
   rating?: string;
   liked?: string;
@@ -84,10 +89,15 @@ function shareCardHref(params: ShareParams): string {
   if (params.author) search.set("author", params.author);
   if (params.bookAuthor) search.set("bookAuthor", params.bookAuthor);
   if (params.username) search.set("username", params.username);
+  if (params.usernameUrl) search.set("usernameUrl", params.usernameUrl);
+  if (params.bookUrl) search.set("bookUrl", params.bookUrl);
+  if (params.authorUrl) search.set("authorUrl", params.authorUrl);
   if (params.quote) search.set("quote", params.quote);
   if (params.date) search.set("date", params.date);
   if (params.cover) search.set("cover", params.cover);
   if (params.isbn) search.set("isbn", params.isbn);
+  if (params.replies) search.set("replies", params.replies);
+  if (params.likes) search.set("likes", params.likes);
   if (params.reply) search.set("reply", params.reply);
   if (params.rating) search.set("rating", params.rating);
   if (params.liked) search.set("liked", params.liked);
@@ -151,10 +161,15 @@ function CommentByline({
             author: name,
             bookAuthor,
             username: author?.username || `reader-${comment.user_id}`,
+            usernameUrl: author ? `/users/${encodeURIComponent(author.username)}` : undefined,
+            bookUrl: `/books/${encodeURIComponent(bookId)}`,
+            authorUrl: bookAuthor ? `/authors/${encodeURIComponent(bookAuthor)}` : undefined,
             quote: comment.content,
             date: formatDate(comment.created_at),
             cover: bookCover,
             isbn: bookIsbn,
+            replies: String(comment.replies_count ?? 0),
+            likes: String(comment.likes_count ?? 0),
             rating: myRating != null ? String(myRating) : "",
             liked: likedByMe ? "1" : "",
           })}
@@ -949,10 +964,19 @@ export default function BookInteractions({
                       author: displayName(review.author ?? { id: review.user_id }),
                       bookAuthor,
                       username: review.author?.username || `reader-${review.user_id}`,
+                      usernameUrl: review.author
+                        ? `/users/${encodeURIComponent(review.author.username)}`
+                        : undefined,
+                      bookUrl: `/books/${encodeURIComponent(bookId)}`,
+                      authorUrl: bookAuthor
+                        ? `/authors/${encodeURIComponent(bookAuthor)}`
+                        : undefined,
                       quote: review.content,
                       date: formatDate(review.created_at),
                       cover: bookCover,
                       isbn: bookIsbn,
+                      replies: String(review.replies_count ?? 0),
+                      likes: String(review.likes_count ?? 0),
                       rating: stats?.my_rating != null ? String(stats.my_rating) : "",
                       liked: stats?.liked_by_me ? "1" : "",
                     })}

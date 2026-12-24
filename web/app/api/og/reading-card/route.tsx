@@ -70,6 +70,63 @@ function svgTextLines(
     .join("\n");
 }
 
+/** Render text wrapped in an SVG <a> link when a URL is provided, otherwise plain text. */
+function linkedText(
+  x: number,
+  y: number,
+  text: string,
+  href: string | null,
+  attrs: string,
+): string {
+  const escaped = escapeXml(text);
+  if (!href) return `<text x="${x}" y="${y}" ${attrs}>${escaped}</text>`;
+  return `<a href="${escapeXml(href)}"><text x="${x}" y="${y}" ${attrs}>${escaped}</text></a>`;
+}
+
+/** Rough width estimate for a text string at a given font size (px). */
+function measureText(text: string, fontSize: number): number {
+  let width = 0;
+  for (const ch of text) {
+    width += /[\u4e00-\u9fff\u3040-\u30ff\u3400-\u4dbf\uac00-\ud7af]/.test(ch) ? fontSize * 0.72 : fontSize * 0.5;
+  }
+  return width;
+}
+
+/** Render "on “title” by author" with optional links on book title and author name. */
+function linkedTitleLine(
+  x: number,
+  y: number,
+  title: string,
+  bookAuthor: string | null,
+  bookUrl: string | null,
+  authorUrl: string | null,
+): string {
+  const parts: string[] = [];
+  const prefix = `on “`;
+  parts.push(`<text x="${x}" y="${y}" font-family="system-ui, sans-serif" font-size="17" fill="#94a3b8">${escapeXml(prefix)}</text>`);
+  let cx = x + measureText(prefix, 17);
+  if (bookUrl) {
+    parts.push(`<a href="${escapeXml(bookUrl)}"><text x="${cx}" y="${y}" font-family="system-ui, sans-serif" font-size="17" font-weight="600" fill="#38bdf8">${escapeXml(title)}</text></a>`);
+  } else {
+    parts.push(`<text x="${cx}" y="${y}" font-family="system-ui, sans-serif" font-size="17" font-weight="600" fill="#38bdf8">${escapeXml(title)}</text>`);
+  }
+  cx += measureText(title, 17);
+  const closer = `”`;
+  parts.push(`<text x="${cx}" y="${y}" font-family="system-ui, sans-serif" font-size="17" fill="#94a3b8">${escapeXml(closer)}</text>`);
+  cx += measureText(closer, 17);
+  if (bookAuthor) {
+    const by = ` by `;
+    parts.push(`<text x="${cx}" y="${y}" font-family="system-ui, sans-serif" font-size="17" fill="#94a3b8">${escapeXml(by)}</text>`);
+    cx += measureText(by, 17);
+    if (authorUrl) {
+      parts.push(`<a href="${escapeXml(authorUrl)}"><text x="${cx}" y="${y}" font-family="system-ui, sans-serif" font-size="17" font-weight="600" fill="#38bdf8">${escapeXml(bookAuthor)}</text></a>`);
+    } else {
+      parts.push(`<text x="${cx}" y="${y}" font-family="system-ui, sans-serif" font-size="17" font-weight="600" fill="#38bdf8">${escapeXml(bookAuthor)}</text>`);
+    }
+  }
+  return parts.join("\n");
+}
+
 function toBase64(bytes: Uint8Array): string {
   let binary = "";
   const chunk = 0x8000;
@@ -164,6 +221,11 @@ export async function GET(req: NextRequest) {
   const date = searchParams.get("date") || "";
   const liked = searchParams.get("liked") === "1" || searchParams.get("liked") === "true";
   const isReply = searchParams.get("reply") === "1" || searchParams.get("reply") === "true";
+  const replies = searchParams.get("replies") || null;
+  const likes = searchParams.get("likes") || null;
+  const usernameUrl = searchParams.get("usernameUrl") || null;
+  const bookUrl = searchParams.get("bookUrl") || null;
+  const authorUrl = searchParams.get("authorUrl") || null;
   const coverHref = await resolveCoverHref(coverUrl, isbn, new URL(req.url).origin);
   const hasCover = Boolean(coverHref);
 
@@ -201,14 +263,16 @@ export async function GET(req: NextRequest) {
     const label = isReply || type === "reply" ? "Reply on Bookie" : "Review on Bookie";
     const labelIcon = isReply || type === "reply" ? "↩" : "💬";
     const nameLine = author || (username ? `@${username}` : "A Bookie reader");
-    const metaParts = [nameLine, username && nameLine !== `@${username}` ? `@${username}` : "", date].filter(Boolean);
-    const byLine = metaParts.map(escapeXml).join("  •  ");
-    const titleLine = wrapText(`on “${title}”${bookAuthor ? ` by ${bookAuthor}` : ""}`, 38, 1)[0] || "";
+    const statsParts: string[] = [];
+    if (replies) statsParts.push(`💬 ${escapeXml(replies)} replies`);
+    if (likes) statsParts.push(`♥ ${escapeXml(likes)} likes`);
+    const statsLine = statsParts.length ? statsParts.join("  •  ") : "";
+    const titleLine = `on “${title}”${bookAuthor ? ` by ${bookAuthor}` : ""}`;
 
     const badges: string[] = [];
     if (hasRating) {
       badges.push(`<text x="${textX}" y="0" font-family="system-ui, sans-serif" font-size="28" fill="${starColor}" font-weight="700">${stars}</text>`);
-      badges.push(`<text x="${textX + 170}" y="0" font-family="system-ui, sans-serif" font-size="20" fill="#cbd5e1">${escapeXml(rating!)}/5</text>`);
+      badges.push(`<text x="${textX + 170}" y="0" font-family="system-ui, sans-serif" font-size="20" fill="#cbd5e1" text-anchor="start">${escapeXml(rating!)}/5</text>`);
     }
     if (liked) {
       const likedX = hasRating ? textX + 245 : textX;
@@ -224,17 +288,34 @@ export async function GET(req: NextRequest) {
       ? `
       <defs>
         <linearGradient id="coverFade" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#334155" stop-opacity="0.4"/>
-          <stop offset="100%" stop-color="#020617" stop-opacity="0.8"/>
+          <stop offset="0%" stop-color="#334155" stop-opacity="0.35"/>
+          <stop offset="100%" stop-color="#020617" stop-opacity="0.85"/>
         </linearGradient>
         <clipPath id="coverClip">
-          <rect x="90" y="115" width="250" height="370" rx="18"/>
+          <rect x="90" y="115" width="250" height="370" rx="16"/>
         </clipPath>
       </defs>
-      <rect x="82" y="107" width="266" height="386" rx="22" fill="#1e293b" stroke="#334155" stroke-width="2"/>
+      <rect x="82" y="107" width="266" height="386" rx="20" fill="#1e293b" stroke="#334155" stroke-width="2" filter="url(#coverShadow)"/>
       <image href="${coverHref!}" x="90" y="115" width="250" height="370" preserveAspectRatio="xMidYMid slice" clip-path="url(#coverClip)"/>
-      <rect x="90" y="115" width="250" height="370" rx="18" fill="url(#coverFade)" opacity="0.15"/>`
+      <rect x="90" y="115" width="250" height="370" rx="16" fill="url(#coverFade)" opacity="0.12"/>`
       : coverPlaceholder(90, 115, 250, 370, title, bookAuthor || author);
+
+    const usernameText = usernameUrl ? `(@${escapeXml(username)})` : `(@${escapeXml(username)})`;
+    const bylineParts: string[] = [];
+    let bx = textX;
+    if (author) {
+      bylineParts.push(linkedText(bx, 475, escapeXml(author), authorUrl, 'font-family="system-ui, sans-serif" font-size="20" font-weight="600" fill="#cbd5e1"'));
+      bx += measureText(author, 20) + 10;
+    }
+    const showUsername = username && (!author || `@${username}` !== author);
+    if (showUsername) {
+      bylineParts.push(linkedText(bx, 475, `@${escapeXml(username)}`, usernameUrl, 'font-family="system-ui, sans-serif" font-size="20" font-weight="600" fill="#cbd5e1"'));
+      bx += measureText(`@${username}`, 20) + 10;
+    }
+    if (date) {
+      bylineParts.push(`<text x="${bx}" y="475" font-family="system-ui, sans-serif" font-size="16" fill="#94a3b8">• ${escapeXml(date)}</text>`);
+    }
+    const byLine = bylineParts.join("");
 
     content = `
       <defs>
@@ -247,12 +328,13 @@ export async function GET(req: NextRequest) {
       <circle cx="1080" cy="70" r="180" fill="#38bdf8" opacity="0.05"/>
       <circle cx="60" cy="580" r="160" fill="#818cf8" opacity="0.05"/>
       ${coverBlock}
-      <rect x="${panelX}" y="95" width="${panelW}" height="450" rx="28" fill="#111827" fill-opacity="0.72" stroke="#334155" stroke-width="1"/>
+      <rect x="${panelX}" y="95" width="${panelW}" height="450" rx="28" fill="#111827" fill-opacity="0.75" stroke="#334155" stroke-width="1"/>
       <text x="${textX}" y="150" font-family="system-ui, sans-serif" font-size="24" font-weight="800" fill="#38bdf8" letter-spacing="3">${labelIcon} ${escapeXml(label.toUpperCase())}</text>
-      ${svgTextLines(quoteLines, textX, 215, 46, 'font-family="Georgia, \'Times New Roman\', serif" font-size="38" font-weight="600" fill="#f8fafc"')}
+      ${svgTextLines(quoteLines, textX, 215, 46, 'font-family="Georgia, \'Times New Roman\', serif" font-size="36" font-weight="600" fill="#f8fafc"')}
       ${badgeBlock}
-      <text x="${textX}" y="475" font-family="system-ui, sans-serif" font-size="20" fill="#cbd5e1">${byLine}</text>
-      <text x="${textX}" y="510" font-family="system-ui, sans-serif" font-size="18" fill="#94a3b8">${escapeXml(titleLine)}</text>
+      ${byLine}
+      ${statsLine ? `<text x="${textX}" y="508" font-family="system-ui, sans-serif" font-size="17" fill="#94a3b8">${statsLine}</text>` : ""}
+      ${linkedTitleLine(textX, 540, title, bookAuthor, bookUrl, authorUrl)}
       <text x="1110" y="590" font-family="system-ui, sans-serif" font-size="20" font-weight="700" fill="#64748b" text-anchor="end">bookie</text>
     `;
   } else {
@@ -266,12 +348,12 @@ export async function GET(req: NextRequest) {
     const coverBlock = hasCover
       ? `
       <defs>
-        <clipPath id="coverClip">
-          <rect x="110" y="115" width="270" height="400" rx="18"/>
+        <clipPath id="coverClipBf">
+          <rect x="110" y="115" width="270" height="400" rx="16"/>
         </clipPath>
       </defs>
-      <rect x="102" y="107" width="286" height="416" rx="22" fill="#1e293b" stroke="#334155" stroke-width="2"/>
-      <image href="${coverHref!}" x="110" y="115" width="270" height="400" preserveAspectRatio="xMidYMid slice" clip-path="url(#coverClip)"/>`
+      <rect x="102" y="107" width="286" height="416" rx="20" fill="#1e293b" stroke="#334155" stroke-width="2" filter="url(#coverShadow)"/>
+      <image href="${coverHref!}" x="110" y="115" width="270" height="400" preserveAspectRatio="xMidYMid slice" clip-path="url(#coverClipBf)"/>`
       : coverPlaceholder(110, 115, 270, 400, title, authorLine);
 
     const badgesY = 425;
@@ -297,19 +379,24 @@ export async function GET(req: NextRequest) {
       <circle cx="1080" cy="70" r="180" fill="#38bdf8" opacity="0.05"/>
       <circle cx="60" cy="580" r="160" fill="#818cf8" opacity="0.05"/>
       ${coverBlock}
-      <rect x="${panelX}" y="95" width="${panelW}" height="450" rx="28" fill="#111827" fill-opacity="0.72" stroke="#334155" stroke-width="1"/>
+      <rect x="${panelX}" y="95" width="${panelW}" height="450" rx="28" fill="#111827" fill-opacity="0.75" stroke="#334155" stroke-width="1"/>
       <text x="${centerX}" y="165" font-family="system-ui, sans-serif" font-size="26" font-weight="800" fill="#38bdf8" text-anchor="middle" letter-spacing="4">✅ FINISHED READING</text>
       ${svgTextLines(titleLines, centerX, titleY, 56, 'font-family="Georgia, \'Times New Roman\', serif" font-size="48" font-weight="700" fill="#f8fafc" text-anchor="middle"')}
-      <text x="${centerX}" y="385" font-family="system-ui, sans-serif" font-size="24" fill="#94a3b8" text-anchor="middle">by ${escapeXml(authorLine)}</text>
+      <text x="${centerX}" y="385" font-family="system-ui, sans-serif" font-size="24" fill="#94a3b8" text-anchor="middle">by ${linkedText(centerX - measureText(authorLine, 24) / 2, 385, escapeXml(authorLine), authorUrl, 'font-size="24" fill="#94a3b8"')}</text>
       ${ratingBlock}
       ${likedBlock}
-      <text x="${centerX}" y="525" font-family="system-ui, sans-serif" font-size="20" fill="#cbd5e1" text-anchor="middle">@${escapeXml(username)} on Bookie</text>
+      <text x="${centerX}" y="525" font-family="system-ui, sans-serif" font-size="20" fill="#cbd5e1" text-anchor="middle">${linkedText(centerX - measureText(`@${username} on Bookie`, 20) / 2, 525, `@${escapeXml(username)} on Bookie`, usernameUrl, 'font-size="20" fill="#cbd5e1"')}</text>
       <text x="1110" y="590" font-family="system-ui, sans-serif" font-size="20" font-weight="700" fill="#64748b" text-anchor="end">bookie</text>
     `;
   }
 
   const svg = `
     <svg width="1200" height="630" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <filter id="coverShadow" x="-20%" y="-20%" width="140%" height="140%">
+          <feDropShadow dx="0" dy="4" stdDeviation="6" flood-opacity="0.35"/>
+        </filter>
+      </defs>
       ${content}
     </svg>
   `;

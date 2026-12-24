@@ -8,6 +8,9 @@ type ShareCardParams = {
   author?: string;
   bookAuthor?: string;
   username?: string;
+  usernameUrl?: string;
+  bookUrl?: string;
+  authorUrl?: string;
   rating?: string;
   shelf?: string;
   count?: string;
@@ -15,6 +18,8 @@ type ShareCardParams = {
   isbn?: string;
   quote?: string;
   date?: string;
+  replies?: string;
+  likes?: string;
   reply?: string;
   liked?: string;
 };
