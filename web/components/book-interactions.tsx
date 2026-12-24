@@ -70,7 +70,7 @@ type ShareParams = {
   usernameUrl?: string;
   bookUrl?: string;
   authorUrl?: string;
-  avatarUrl?: string;
+  avatarUrl?: string | null;
   quote?: string;
   date?: string;
   cover?: string;

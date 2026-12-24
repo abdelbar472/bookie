@@ -258,69 +258,71 @@ export async function GET(req: NextRequest) {
     `;
   } else if (type === "comment" || type === "quote" || type === "reply") {
     const panelX = 60;
-    const panelY = 80;
+    const panelY = 60;
     const panelW = 1080;
-    const panelH = 510;
-    const textX = panelX + 30;
-    const quoteLines = wrapText(quote || title, 40, 4);
-    const label = isReply || type === "reply" ? "Reply on Bookie" : "Review on Bookie";
+    const panelH = 550;
+    const textX = panelX + 34;
+    const quoteLines = wrapText(quote || title, 44, 4);
+    const label = isReply || type === "reply" ? "Reply" : "Review";
     const labelIcon = isReply || type === "reply" ? "↩" : "💬";
 
     const avatarX = 90;
-    const avatarY = 110;
-    const avatarSize = 56;
+    const avatarY = 120;
+    const avatarSize = 64;
     const nameX = avatarX + avatarSize + 18;
     const coverX = panelX + panelW - 340;
-    const coverY = 110;
-    const coverW = 300;
+    const coverY = 130;
+    const coverW = 280;
     const coverH = 380;
-    const usernameY = avatarY + 25;
-    const handleY = avatarY + 50;
-    const statsY = avatarY + 75;
-    const labelY = avatarY + avatarSize + 44;
-    const badgesY = labelY + 36;
-    const quoteY = badgesY + 40;
 
     const statsParts: string[] = [];
     if (replies) statsParts.push(`💬 ${escapeXml(replies)} replies`);
     if (likes) statsParts.push(`♥ ${escapeXml(likes)} likes`);
     const statsLine = statsParts.length ? statsParts.join("  •  ") : "";
 
+    const badgeY = panelY + panelH - 85;
+
     const badges: string[] = [];
     if (hasRating) {
-      badges.push(`<text x="${textX}" y="${badgesY}" font-family="system-ui, sans-serif" font-size="26" fill="${starColor}" font-weight="700">${stars}</text>`);
-      badges.push(`<text x="${textX + 160}" y="${badgesY}" font-family="system-ui, sans-serif" font-size="18" fill="#cbd5e1">${escapeXml(rating!)}/5</text>`);
+      badges.push(`<text x="${textX}" y="${badgeY}" font-family="system-ui, sans-serif" font-size="26" fill="#FACC15" font-weight="800">${stars}</text>`);
+      badges.push(`<text x="${textX + 150}" y="${badgeY}" font-family="system-ui, sans-serif" font-size="17" fill="#94a3b8">${escapeXml(rating!)}/5</text>`);
     }
     if (liked) {
-      badges.push(`<rect x="${textX + 220}" y="${badgesY - 22}" width="96" height="30" rx="15" fill="#3b1d2a"/>`);
-      badges.push(`<text x="${textX + 268}" y="${badgesY}" font-family="system-ui, sans-serif" font-size="16" fill="#fb7185" font-weight="700" text-anchor="middle">♥ Liked</text>`);
+      badges.push(`<rect x="${textX + 220}" y="${badgeY - 22}" width="96" height="30" rx="15" fill="#7f1d1d"/>`);
+      badges.push(`<text x="${textX + 268}" y="${badgeY}" font-family="system-ui, sans-serif" font-size="16" fill="#FDA4AF" font-weight="700" text-anchor="middle">♥ Liked</text>`);
     }
     const badgeBlock = badges.length ? `<g>${badges.join("")}</g>` : "";
 
     const coverBlock = hasCover
       ? `
       <defs>
-        <linearGradient id="coverFadeC" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#334155" stop-opacity="0.35"/>
-          <stop offset="100%" stop-color="#020617" stop-opacity="0.85"/>
+        <linearGradient id="coverBackdrop" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#38bdf8" stop-opacity="0"/>
+          <stop offset="100%" stop-color="#A855F7" stop-opacity="0.12"/>
         </linearGradient>
-        <clipPath id="coverClipC">
-          <rect x="${coverX}" y="${coverY}" width="${coverW}" height="${coverH}" rx="16"/>
+        <filter id="coverShadowD" x="-20%" y="-20%" width="140%" height="140%">
+          <feDropShadow dx="0" dy="8" stdDeviation="14" flood-opacity="0.45"/>
+        </filter>
+        <clipPath id="coverClipD">
+          <rect x="${coverX}" y="${coverY}" width="${coverW}" height="${coverH}" rx="14"/>
         </clipPath>
       </defs>
-      <rect x="${coverX - 8}" y="${coverY - 8}" width="${coverW + 16}" height="${coverH + 16}" rx="20" fill="#1e293b" stroke="#334155" stroke-width="2" filter="url(#coverShadow)"/>
-      <image href="${coverHref!}" x="${coverX}" y="${coverY}" width="${coverW}" height="${coverH}" preserveAspectRatio="xMidYMid slice" clip-path="url(#coverClipC)"/>
-      <rect x="${coverX}" y="${coverY}" width="${coverW}" height="${coverH}" rx="16" fill="url(#coverFadeC)" opacity="0.12"/>`
+      <rect x="${coverX - 10}" y="${coverY - 10}" width="${coverW + 20}" height="${coverH + 20}" rx="22" fill="#0f172a" filter="url(#coverShadowD)"/>
+      <rect x="${coverX}" y="${coverY}" width="${coverW}" height="${coverH}" rx="14" fill="#1e293b"/>
+      <image href="${coverHref!}" x="${coverX}" y="${coverY}" width="${coverW}" height="${coverH}" preserveAspectRatio="xMidYMid slice" clip-path="url(#coverClipD)"/>
+      <rect x="${coverX}" y="${coverY}" width="${coverW}" height="${coverH}" rx="14" fill="url(#coverBackdrop)" opacity="0.6"/>`
       : coverPlaceholder(coverX, coverY, coverW, coverH, title, bookAuthor || author);
 
     const parts = (author || username || "Reader").split(/[\s_]+/);
     const avatarInitials = parts.map((p) => p[0]).join("").toUpperCase().slice(0, 2) || "R";
     const avatarBlock = avatarUrl
-      ? `<image href="${avatarUrl}" x="${avatarX}" y="${avatarY}" width="${avatarSize}" height="${avatarSize}" clip-path="url(#avatarClipC)"/>`
-      : `<circle cx="${avatarX + avatarSize / 2}" cy="${avatarY + avatarSize / 2}" r="${avatarSize / 2}" fill="#38bdf8" opacity="0.18"/><text x="${avatarX + avatarSize / 2}" y="${avatarY + avatarSize / 2 + 6}" font-family="system-ui, sans-serif" font-size="20" font-weight="800" fill="#38bdf8" text-anchor="middle">${escapeXml(avatarInitials)}</text>`;
+      ? `<image href="${avatarUrl}" x="${avatarX}" y="${avatarY}" width="${avatarSize}" height="${avatarSize}" clip-path="url(#avatarClipD)"/>`
+      : `<circle cx="${avatarX + avatarSize / 2}" cy="${avatarY + avatarSize / 2}" r="${avatarSize / 2}" fill="#1e293b" stroke="#FACC15" stroke-width="2"/><text x="${avatarX + avatarSize / 2}" y="${avatarY + avatarSize / 2 + 7}" font-family="system-ui, sans-serif" font-size="22" font-weight="800" fill="#FACC15" text-anchor="middle">${escapeXml(avatarInitials)}</text>`;
 
-    const titleY = quoteY + quoteLines.length * 44 + 30;
-    const dateY = titleY + 28;
+    const titleY = panelY + panelH - 115;
+    const dateY = panelY + panelH - 45;
+
+    const quoteBlock = svgTextLines(quoteLines, textX, panelY + panelH - 175, 46, 'font-family="Georgia, \'Times New Roman\', serif" font-size="38" font-weight="700" fill="#f8fafc"');
 
     content = `
       <defs>
@@ -328,26 +330,46 @@ export async function GET(req: NextRequest) {
           <stop offset="0%" stop-color="#0f172a"/>
           <stop offset="100%" stop-color="#172554"/>
         </linearGradient>
+        <radialGradient id="glowTopLeft" cx="0%" cy="0%" r="70%">
+          <stop offset="0%" stop-color="#A855F7" stop-opacity="0.18"/>
+          <stop offset="100%" stop-color="#A855F7" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="glowBottomRight" cx="100%" cy="100%" r="70%">
+          <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.12"/>
+          <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+        </radialGradient>
+        <filter id="blur80" x="-50%" y="-50%" width="200%" height="200%">
+          <feGaussianBlur stdDeviation="40"/>
+        </filter>
+        <clipPath id="avatarClipD"><circle cx="${avatarX + avatarSize / 2}" cy="${avatarY + avatarSize / 2}" r="${avatarSize / 2}"/></clipPath>
       </defs>
       <rect width="1200" height="630" fill="url(#bg)"/>
-      <circle cx="1080" cy="70" r="180" fill="#38bdf8" opacity="0.05"/>
-      <circle cx="60" cy="580" r="160" fill="#818cf8" opacity="0.05"/>
+      <circle cx="1080" cy="70" r="180" fill="url(#glowTopLeft)" filter="url(#blur80)"/>
+      <circle cx="60" cy="580" r="160" fill="url(#glowBottomRight)" filter="url(#blur80)"/>
+      <rect x="${panelX}" y="${panelY}" width="${panelW}" height="${panelH}" rx="40" fill="#111827" fill-opacity="0.92" filter="url(#panelShadow)"/>
+      <rect x="${panelX}" y="${panelY}" width="${panelW}" height="${panelH}" rx="40" fill="none" stroke="url(#panelBorder)" stroke-width="1.5"/>
       <defs>
-        <clipPath id="avatarClipC"><circle cx="${avatarX + avatarSize / 2}" cy="${avatarY + avatarSize / 2}" r="${avatarSize / 2}"/></clipPath>
+        <linearGradient id="panelBorder" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="rgba(255,255,255,0.12)"/>
+          <stop offset="60%" stop-color="rgba(255,255,255,0.02)"/>
+          <stop offset="100%" stop-color="rgba(255,255,255,0)"/>
+        </linearGradient>
       </defs>
-      <rect x="${panelX}" y="${panelY}" width="${panelW}" height="${panelH}" rx="32" fill="#111827" fill-opacity="0.88" stroke="#334155" stroke-width="1" filter="url(#coverShadow)"/>
       ${avatarBlock}
-      ${linkedText(nameX, usernameY, escapeXml(author || username || "A Bookie reader"), usernameUrl, 'font-family="system-ui, sans-serif" font-size="22" font-weight="700" fill="#f8fafc"')}
-      ${username ? `<text x="${nameX}" y="${handleY}" font-family="system-ui, sans-serif" font-size="16" fill="#94a3b8">@${escapeXml(username)}</text>` : ""}
-      ${statsLine ? `<text x="${nameX}" y="${statsY}" font-family="system-ui, sans-serif" font-size="16" fill="#94a3b8">${statsLine}</text>` : ""}
-      <text x="${textX}" y="${labelY}" font-family="system-ui, sans-serif" font-size="20" font-weight="800" fill="#38bdf8" letter-spacing="3">${labelIcon} ${escapeXml(label.toUpperCase())}</text>
-      ${badgeBlock}
-      ${svgTextLines(quoteLines, textX, quoteY, 44, 'font-family="Georgia, \'Times New Roman\', serif" font-size="34" font-weight="600" fill="#f8fafc"')}
+      ${linkedText(nameX, avatarY + 28, escapeXml(author || username || "A Bookie reader"), usernameUrl, 'font-family="system-ui, sans-serif" font-size="22" font-weight="700" fill="#f8fafc"')}
+      ${username ? `<text x="${nameX}" y="${avatarY + 56}" font-family="system-ui, sans-serif" font-size="16" fill="#94a3b8">@${escapeXml(username)}</text>` : ""}
+      <rect x="${nameX}" y="${avatarY + avatarSize + 16}" width="150" height="24" rx="12" fill="#7f1d1d" stroke="#FDA4AF" stroke-width="1" stroke-opacity="0.9"/>
+      <text x="${nameX + 75}" y="${avatarY + avatarSize + 34}" font-family="system-ui, sans-serif" font-size="13" font-weight="700" fill="#FDA4AF" text-anchor="middle" letter-spacing="1.2">${escapeXml(label.toUpperCase())}</text>
+      ${statsLine ? `<text x="${textX}" y="${avatarY + avatarSize + 70}" font-family="system-ui, sans-serif" font-size="16" fill="#94a3b8">${statsLine}</text>` : ""}
+      ${quoteBlock}
       ${coverBlock}
       ${linkedTitleLine(textX, titleY, title, bookAuthor, bookUrl, authorUrl)}
+      ${badgeBlock.replace('y="${panelY + panelH - 74}"', 'y="${badgeY}"').replace('y="${panelY + panelH - 98}"', 'y="${badgeY - 22}"')}
       ${date ? `<text x="${textX}" y="${dateY}" font-family="system-ui, sans-serif" font-size="15" fill="#94a3b8">${escapeXml(date)}</text>` : ""}
+      <text x="${textX}" y="${panelY + panelH - 25}" font-family="system-ui, sans-serif" font-size="14" fill="#64748b" letter-spacing="1">bookie.app</text>
       <text x="1110" y="590" font-family="system-ui, sans-serif" font-size="20" font-weight="700" fill="#64748b" text-anchor="end">bookie</text>
     `;
+
   } else {
     const panelX = 430;
     const panelW = 650;
@@ -406,6 +428,9 @@ export async function GET(req: NextRequest) {
       <defs>
         <filter id="coverShadow" x="-20%" y="-20%" width="140%" height="140%">
           <feDropShadow dx="0" dy="4" stdDeviation="6" flood-opacity="0.35"/>
+        </filter>
+        <filter id="panelShadow" x="-30%" y="-30%" width="160%" height="160%">
+          <feDropShadow dx="0" dy="16" stdDeviation="24" flood-opacity="0.4"/>
         </filter>
       </defs>
       ${content}
