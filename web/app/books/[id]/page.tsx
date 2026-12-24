@@ -360,6 +360,8 @@ export default async function BookPage({ params }: Props) {
           <BookInteractions
             bookRef={book.isbn13 || book.isbn10 || book.id}
             bookTitle={book.title}
+            bookAuthor={book.authors?.join(", ") || ""}
+            bookCover={book.cover_url || ""}
           />
 
           <QuoteEditor isbn={book.isbn13 || book.isbn10 || book.id} />

@@ -60,14 +60,54 @@ function avatarStyle(avatarUrl?: string | null): CSSProperties | undefined {
     : undefined;
 }
 
+type ShareParams = {
+  type?: string;
+  title?: string;
+  author?: string;
+  bookAuthor?: string;
+  username?: string;
+  quote?: string;
+  date?: string;
+  cover?: string;
+  reply?: string;
+  rating?: string;
+  liked?: string;
+};
+
+function shareCardHref(params: ShareParams): string {
+  const search = new URLSearchParams();
+  search.set("type", params.type || "comment");
+  if (params.title) search.set("title", params.title);
+  if (params.author) search.set("author", params.author);
+  if (params.bookAuthor) search.set("bookAuthor", params.bookAuthor);
+  if (params.username) search.set("username", params.username);
+  if (params.quote) search.set("quote", params.quote);
+  if (params.date) search.set("date", params.date);
+  if (params.cover) search.set("cover", params.cover);
+  if (params.reply) search.set("reply", params.reply);
+  if (params.rating) search.set("rating", params.rating);
+  if (params.liked) search.set("liked", params.liked);
+  return `/share/reading-card?${search.toString()}`;
+}
+
 function CommentByline({
   comment,
   currentUserId,
   onDelete,
+  bookTitle,
+  bookAuthor,
+  bookCover,
+  myRating,
+  likedByMe,
 }: {
   comment: Review;
   currentUserId: number | null;
   onDelete: (commentId: number) => void;
+  bookTitle: string;
+  bookAuthor: string;
+  bookCover: string;
+  myRating: number | null;
+  likedByMe: boolean;
 }) {
   const author = comment.author;
   const name = displayName(author ?? { id: comment.user_id });
@@ -80,7 +120,6 @@ function CommentByline({
   return (
     <li className="comment-item">
       <div className="comment-head">
-        <span className="comment-meta">{formatDate(comment.created_at)}</span>
         {author ? (
           <Link href={`/users/${author.username}`} className="comment-author">
             {avatar}
@@ -92,17 +131,39 @@ function CommentByline({
             <span>{name}</span>
           </span>
         )}
+        <span className="comment-meta">{formatDate(comment.created_at)}</span>
       </div>
       <p className="comment-content">{comment.content}</p>
-      {currentUserId === comment.user_id ? (
-        <button
-          type="button"
-          className="btn btn-ghost btn-sm comment-delete"
-          onClick={() => onDelete(comment.id)}
+      <div className="review-stats">
+        <Link
+          href={shareCardHref({
+            type: "comment",
+            title: bookTitle,
+            author: name,
+            bookAuthor,
+            username: author?.username || `reader-${comment.user_id}`,
+            quote: comment.content,
+            date: formatDate(comment.created_at),
+            cover: bookCover,
+            rating: myRating != null ? String(myRating) : "",
+            liked: likedByMe ? "1" : "",
+          })}
+          target="_blank"
+          rel="noreferrer"
+          className="btn btn-ghost btn-sm"
         >
-          Delete
-        </button>
-      ) : null}
+          🔗 Share comment
+        </Link>
+        {currentUserId === comment.user_id ? (
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm comment-delete"
+            onClick={() => onDelete(comment.id)}
+          >
+            Delete
+          </button>
+        ) : null}
+      </div>
     </li>
   );
 }
@@ -113,12 +174,22 @@ function ReviewComments({
   currentUserId,
   authFetch,
   onCountChange,
+  bookTitle,
+  bookAuthor,
+  bookCover,
+  myRating,
+  likedByMe,
 }: {
   review: Review;
   open: boolean;
   currentUserId: number | null;
   authFetch: MutableRefObject<AuthFetch>;
   onCountChange: (reviewId: number, delta: number) => void;
+  bookTitle: string;
+  bookAuthor: string;
+  bookCover: string;
+  myRating: number | null;
+  likedByMe: boolean;
 }) {
   const [comments, setComments] = useState<Review[]>([]);
   const [loading, setLoading] = useState(false);
@@ -223,6 +294,11 @@ function ReviewComments({
               comment={comment}
               currentUserId={currentUserId}
               onDelete={deleteComment}
+              bookTitle={bookTitle}
+              bookAuthor={bookAuthor}
+              bookCover={bookCover}
+              myRating={myRating}
+              likedByMe={likedByMe}
             />
           ))}
         </ul>
@@ -324,9 +400,13 @@ function StarRating({
 export default function BookInteractions({
   bookRef,
   bookTitle,
+  bookAuthor = "",
+  bookCover = "",
 }: {
   bookRef: string;
   bookTitle: string;
+  bookAuthor?: string;
+  bookCover?: string;
 }) {
   const { user, authenticatedFetch } = useAuth();
   const authFetch = useRef(authenticatedFetch);
@@ -375,27 +455,15 @@ export default function BookInteractions({
   }, [encodedRef]);
 
   useEffect(() => {
-    if (!signedIn) {
-      setStats(null);
-      setReviews([]);
-      setShelves([]);
-      setMembership({});
-      setSelectedShelfId(null);
-      setLoading(false);
-      setLoadError("");
-      return;
-    }
-
     let cancelled = false;
 
     (async () => {
       setLoading(true);
       setLoadError("");
       try {
-        const [statsRes, reviewsRes, shelvesRes] = await Promise.all([
+        const [statsRes, reviewsRes] = await Promise.all([
           authFetch.current(`/api/bff/core/social/books/${encodedRef}/stats`),
           authFetch.current(`/api/bff/core/social/books/${encodedRef}/reviews?limit=20`),
-          authFetch.current(`/api/bff/core/social/shelves/me?limit=100`),
         ]);
 
         if (!statsRes.ok && statsRes.status !== 404) {
@@ -404,19 +472,23 @@ export default function BookInteractions({
 
         const nextStats = statsRes.ok ? ((await statsRes.json()) as BookStats) : null;
         const nextReviews = reviewsRes.ok ? ((await reviewsRes.json()) as ReviewList).items : [];
-        const nextShelves = shelvesRes.ok ? ((await shelvesRes.json()) as Shelf[]) : [];
 
+        let nextShelves: Shelf[] = [];
         const nextMembership: Record<number, boolean> = {};
-        await Promise.all(
-          nextShelves.map(async (shelf) => {
-            const itemsRes = await authFetch.current(
-              `/api/bff/core/social/shelves/${shelf.id}/items?limit=100`,
-            );
-            if (!itemsRes.ok) return;
-            const data = (await itemsRes.json()) as ShelfItemList;
-            nextMembership[shelf.id] = data.items.some((item) => item.isbn === bookRef);
-          }),
-        );
+        if (signedIn) {
+          const shelvesRes = await authFetch.current(`/api/bff/core/social/shelves/me?limit=100`);
+          nextShelves = shelvesRes.ok ? ((await shelvesRes.json()) as Shelf[]) : [];
+          await Promise.all(
+            nextShelves.map(async (shelf) => {
+              const itemsRes = await authFetch.current(
+                `/api/bff/core/social/shelves/${shelf.id}/items?limit=100`,
+              );
+              if (!itemsRes.ok) return;
+              const data = (await itemsRes.json()) as ShelfItemList;
+              nextMembership[shelf.id] = data.items.some((item) => item.isbn === bookRef);
+            }),
+          );
+        }
 
         if (cancelled) return;
         setStats(nextStats);
@@ -424,7 +496,7 @@ export default function BookInteractions({
         setShelves(nextShelves);
         setMembership(nextMembership);
         setSelectedShelfId((current) => current ?? nextShelves[0]?.id ?? null);
-        setShowNewShelf(nextShelves.length === 0);
+        setShowNewShelf(signedIn && nextShelves.length === 0);
       } catch (err) {
         if (!cancelled) {
           setLoadError(err instanceof Error ? err.message : "Could not load book activity.");
@@ -796,12 +868,12 @@ export default function BookInteractions({
           </form>
         ) : (
           <p className="muted">
-            <Link href="/login">Sign in</Link> to read and write reviews.
+            <Link href="/login">Sign in</Link> to write a review.
           </p>
         )}
 
-        {signedIn && loading ? <p className="muted">Loading reviews…</p> : null}
-        {signedIn && !loading && reviews.length === 0 ? (
+        {loading ? <p className="muted">Loading reviews…</p> : null}
+        {!loading && reviews.length === 0 ? (
           <p className="muted">No reviews yet. Be the first to share your thoughts.</p>
         ) : null}
 
@@ -810,9 +882,8 @@ export default function BookInteractions({
             {reviews.map((review) => (
               <li key={review.id} className="review-item">
                 <div className="review-head">
-                  <h3 className="review-title">{review.title}</h3>
                   <div className="review-byline">
-                    <span className="review-meta">{formatDate(review.created_at)}</span>
+                    <h3 className="review-title">{review.title}</h3>
                     {review.author ? (
                       <Link href={`/users/${review.author.username}`} className="review-author">
                         <span
@@ -831,6 +902,7 @@ export default function BookInteractions({
                       </span>
                     )}
                   </div>
+                  <span className="review-meta">{formatDate(review.created_at)}</span>
                 </div>
                 <p className="review-content">{review.content}</p>
                 <div className="review-stats">
@@ -849,6 +921,25 @@ export default function BookInteractions({
                     💬 {review.replies_count}{" "}
                     {review.replies_count === 1 ? "comment" : "comments"}
                   </button>
+                  <Link
+                    href={shareCardHref({
+                      type: "comment",
+                      title: bookTitle,
+                      author: displayName(review.author ?? { id: review.user_id }),
+                      bookAuthor,
+                      username: review.author?.username || `reader-${review.user_id}`,
+                      quote: review.content,
+                      date: formatDate(review.created_at),
+                      cover: bookCover,
+                      rating: stats?.my_rating != null ? String(stats.my_rating) : "",
+                      liked: stats?.liked_by_me ? "1" : "",
+                    })}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="btn btn-ghost btn-sm"
+                  >
+                    🔗 Share review
+                  </Link>
                   {user?.id === review.user_id ? (
                     <button
                       type="button"
@@ -865,6 +956,11 @@ export default function BookInteractions({
                   currentUserId={user?.id ?? null}
                   authFetch={authFetch}
                   onCountChange={updateReplyCount}
+                  bookTitle={bookTitle}
+                  bookAuthor={bookAuthor}
+                  bookCover={bookCover}
+                  myRating={stats?.my_rating ?? null}
+                  likedByMe={Boolean(stats?.liked_by_me)}
                 />
               </li>
             ))}

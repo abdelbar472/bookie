@@ -1476,13 +1476,11 @@ img {
   align-items: center;
   flex-wrap: wrap;
   gap: 6px 10px;
-  margin-left: auto;
 }
 .review-author {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  margin-left: auto;
   color: var(--fg-soft);
   font-size: 13px;
   font-weight: 600;
@@ -1586,7 +1584,6 @@ img {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  margin-left: auto;
   color: var(--fg);
   font-size: 13px;
   font-weight: 600;

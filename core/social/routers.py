@@ -170,10 +170,10 @@ async def get_my_rating_route(
 @router.get("/books/{isbn}/stats", response_model=BookSocialStatsResponse)
 async def get_book_stats_route(
     isbn: str,
-    current_user_id: int = Depends(get_current_user_id),
+    current_user: auth_schemas.UserResponse | None = Depends(get_optional_current_user),
     session: AsyncSession = Depends(get_session),
 ):
-    return await get_book_social_stats(session, isbn, current_user_id)
+    return await get_book_social_stats(session, isbn, current_user.id if current_user else None)
 
 
 @router.post("/reviews", response_model=ReviewResponse, status_code=status.HTTP_201_CREATED)
@@ -297,7 +297,7 @@ async def list_reviews_route(
     isbn: str,
     skip: int = Query(0, ge=0),
     limit: int = Query(20, ge=1, le=100),
-    _: int = Depends(get_current_user_id),
+    _: auth_schemas.UserResponse | None = Depends(get_optional_current_user),
     session: AsyncSession = Depends(get_session),
 ):
     items, total = await list_book_reviews(session, isbn, skip=skip, limit=limit)
@@ -344,7 +344,7 @@ async def list_review_replies_route(
     review_id: int,
     skip: int = Query(0, ge=0),
     limit: int = Query(20, ge=1, le=100),
-    _: int = Depends(get_current_user_id),
+    _: auth_schemas.UserResponse | None = Depends(get_optional_current_user),
     session: AsyncSession = Depends(get_session),
 ):
     try:
