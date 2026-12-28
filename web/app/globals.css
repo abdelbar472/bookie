@@ -3861,16 +3861,64 @@ textarea.form-input {
   gap: 8px;
   align-items: center;
 }
+.shelf-book-item.selectable {
+  padding: 10px;
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease, transform 0.16s ease;
+}
+.shelf-book-item.selectable:hover {
+  border-color: var(--line-strong);
+  background: var(--surface-2);
+  transform: translateY(-2px);
+}
+.shelf-book-item.selectable.selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.shelf-book-cover-wrap {
+  position: relative;
+  width: 90px;
+  height: 130px;
+}
 .shelf-book-cover-empty {
   display: grid;
   place-items: center;
-  width: 90px;
-  height: 130px;
+  width: 100%;
+  height: 100%;
   border-radius: var(--radius-sm);
   background: var(--surface-2);
   border: 1px solid var(--line);
   color: var(--muted);
   font-size: 32px;
+}
+.shelf-book-cover {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+}
+.shelf-book-check {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 13px;
+  font-weight: 800;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
 }
 .shelf-book-info {
   display: flex;
@@ -3956,9 +4004,53 @@ textarea.form-input {
   max-width: 420px;
 }
 
+/* Two-column form rows inside share card options */
+.form-row-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+/* Star rating buttons */
+.star-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.star-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-soft);
+  color: var(--fg-soft);
+  font-size: 18px;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+.star-btn:hover {
+  border-color: var(--line-strong);
+  color: var(--accent);
+  background: var(--surface-2);
+  transform: translateY(-1px);
+}
+.star-btn.on {
+  border-color: var(--star);
+  color: var(--star);
+  background: var(--accent-soft);
+}
+
 /* Responsive */
 @media (max-width: 940px) {
   .share-layout {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 640px) {
+  .form-row-2 {
     grid-template-columns: 1fr;
   }
 }
