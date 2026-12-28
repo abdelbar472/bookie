@@ -6,3 +6,25 @@ dummy_users.json
 .env
 .env.*
 __pycache__/
+
+# Python
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Node.js
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+
+# Build and runtime artifacts
+dist/
+build/
+*.log
+.cache/
