@@ -48,6 +48,18 @@ async def list_my_progress_route(
     return items
 
 
+@router.get("/progress/users/{user_id}", response_model=list[ProgressResponse])
+async def list_user_progress_route(
+    user_id: int,
+    skip: int = Query(0, ge=0),
+    limit: int = Query(20, ge=1, le=100),
+    session = Depends(get_session),
+):
+    """Public reading progress for a reader's profile."""
+    items, _ = await list_user_progress(session, user_id, skip=skip, limit=limit)
+    return items
+
+
 @router.put("/progress/{isbn}", response_model=ProgressResponse)
 async def upsert_progress_route(
     isbn: str,

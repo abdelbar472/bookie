@@ -348,6 +348,76 @@ export async function GET(req: NextRequest) {
       <text x="600" y="560" font-family="system-ui, sans-serif" font-size="28" fill="#94a3b8" text-anchor="middle">${bookCount ? escapeXml(bookCount) + " books" : shelfCoverHrefs.length + " books"} • @${escapeXml(username)}</text>
       <text x="600" y="595" font-family="system-ui, sans-serif" font-size="20" fill="#94a3b8" text-anchor="middle">Created on Bookie</text>
     `;
+  } else if (type === "profile") {
+    const displayName = fitText(author || username || "A Bookie reader", 44, 820);
+    const bioLines = wrapText(quote || "", 78, 2);
+    const profileStats = [
+      { value: searchParams.get("booksRead") || "0", label: "BOOKS READ" },
+      { value: searchParams.get("readingNow") || "0", label: "READING NOW" },
+      { value: searchParams.get("pages") || "0", label: "PAGES" },
+      { value: bookCount || "0", label: "REVIEWS" },
+    ];
+    const nameParts = (author || username || "Reader")
+      .replace(/^@/, "")
+      .split(/[\s_]+/)
+      .filter(Boolean);
+    const profileInitials =
+      (nameParts[0]?.[0] || "") + (nameParts.length > 1 ? nameParts[nameParts.length - 1][0] : "");
+    let avatarHref: string | null = null;
+    if (avatarUrl && /^https?:\/\//i.test(avatarUrl)) {
+      try {
+        const res = await fetch(avatarUrl, { signal: AbortSignal.timeout(4000) });
+        if (res.ok) {
+          const ct = (res.headers.get("content-type") || "").split(";")[0].trim();
+          if (ct.startsWith("image/")) {
+            const bytes = new Uint8Array(await res.arrayBuffer());
+            if (bytes.byteLength >= 100 && bytes.byteLength <= 2_000_000) {
+              avatarHref = `data:${ct};base64,${toBase64(bytes)}`;
+            }
+          }
+        }
+      } catch {
+        // fall back to initials
+      }
+    }
+    const stripCovers = shelfCoverHrefs.slice(0, 4).map((href, index) => {
+      const cx = 150 + index * 230;
+      return `
+        <rect x="${cx}" y="420" width="100" height="130" rx="10" fill="#1e293b"/>
+        <image href="${href}" x="${cx + 5}" y="425" width="90" height="120" preserveAspectRatio="xMidYMid slice"/>
+      `;
+    });
+
+    content = `
+      <defs>
+        <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#0f172a"/>
+          <stop offset="100%" stop-color="#172554"/>
+        </linearGradient>
+        <clipPath id="avatarClipP"><circle cx="190" cy="185" r="52"/></clipPath>
+      </defs>
+      <rect width="1200" height="630" fill="url(#bg)"/>
+      <circle cx="1080" cy="70" r="180" fill="#A855F7" opacity="0.08"/>
+      <circle cx="60" cy="580" r="160" fill="#38bdf8" opacity="0.07"/>
+      <rect x="90" y="70" width="1020" height="490" rx="32" fill="#111827" stroke="#334155" stroke-width="1.5"/>
+      <circle cx="190" cy="185" r="52" fill="#1e293b" stroke="#FACC15" stroke-width="2"/>
+      <text x="190" y="196" font-family="system-ui, sans-serif" font-size="30" font-weight="800" fill="#FACC15" text-anchor="middle">${escapeXml((profileInitials || "B").toUpperCase())}</text>
+      ${avatarHref ? `<image href="${avatarHref}" x="138" y="133" width="104" height="104" clip-path="url(#avatarClipP)"/>` : ""}
+      <text x="268" y="172" font-family="Georgia, serif" font-size="44" font-weight="700" fill="#f8fafc">${escapeXml(displayName)}</text>
+      <text x="268" y="210" font-family="system-ui, sans-serif" font-size="20" fill="#94a3b8">@${escapeXml(username.replace(/^@/, "") || "reader")}</text>
+      <rect x="920" y="152" width="150" height="32" rx="16" fill="#401f2c" stroke="#FDA4AF" stroke-width="1"/>
+      <text x="995" y="173" font-family="system-ui, sans-serif" font-size="12" font-weight="700" fill="#FFC1C8" text-anchor="middle" letter-spacing="1.5">READER PROFILE</text>
+      ${bioLines.length ? svgTextLines(bioLines, 150, 290, 38, 'font-family="Georgia, serif" font-size="28" font-style="italic" fill="#e2e8f0"') : ""}
+      ${profileStats.map((stat, i) => {
+        const sx = 150 + i * 230;
+        return `
+          <text x="${sx}" y="378" font-family="system-ui, sans-serif" font-size="36" font-weight="800" fill="#FACC15">${escapeXml(stat.value)}</text>
+          <text x="${sx}" y="402" font-family="system-ui, sans-serif" font-size="12" font-weight="700" fill="#94a3b8" letter-spacing="2">${escapeXml(stat.label)}</text>
+        `;
+      }).join("\n")}
+      ${stripCovers.join("\n")}
+      <text x="1080" y="590" font-family="system-ui, sans-serif" font-size="20" font-weight="700" fill="#64748b" text-anchor="end">bookie</text>
+    `;
   } else if (type === "goal") {
     content = `
       <rect width="1200" height="630" fill="#0f172a"/>

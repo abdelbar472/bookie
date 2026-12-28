@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import ShareCardClient from "./share-card-client";
+import ReadingCardView from "./reading-card-view";
 
 type ShareCardParams = {
   type?: string;
@@ -69,5 +69,5 @@ export default async function ShareCardPage({
   searchParams: Promise<ShareCardParams>;
 }) {
   const sp = await searchParams;
-  return <ShareCardClient initial={sp} />;
+  return <ReadingCardView initial={sp} />;
 }

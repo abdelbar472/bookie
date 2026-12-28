@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getBook } from "@/lib/catalogue";
-import type { Shelf, ShelfBookItem } from "@/lib/social";
+import type { Shelf, ShelfBookItem, UserProfile } from "@/lib/social";
+import ShareMenu from "@/components/share-menu";
 
 const CORE_API_URL = (process.env.CORE_API_URL || "http://127.0.0.1:8000").replace(/\/$/, "");
 
@@ -15,6 +16,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const res = await fetch(`${CORE_API_URL}/api/v1/social/shelves/${shelfId}`, {
       cache: "no-store",
     });
+    if (res.status === 403) return { title: "Private shelf" };
     if (!res.ok) return { title: "Shelf not found" };
     const shelf = (await res.json()) as Shelf;
     return {
@@ -33,6 +35,31 @@ export default async function ShelfPage({ params }: Props) {
   const shelfRes = await fetch(`${CORE_API_URL}/api/v1/social/shelves/${shelfId}`, {
     cache: "no-store",
   });
+  if (shelfRes.status === 403) {
+    return (
+      <div className="detail-page">
+        <nav className="breadcrumb" aria-label="Breadcrumb">
+          <Link href="/">Home</Link>
+          <span className="sep">/</span>
+          <Link href="/shelves">Shelves</Link>
+          <span className="sep">/</span>
+          <span>Private shelf</span>
+        </nav>
+        <section className="panel">
+          <span className="empty-icon" aria-hidden="true">🔒</span>
+          <h1>This shelf is private</h1>
+          <p className="muted">
+            Only the owner can see the books on this shelf. Sign in as the shelf owner
+            to view it, or explore public shelves and reader profiles instead.
+          </p>
+          <div className="profile-actions">
+            <Link href="/login" className="btn">Sign in</Link>
+            <Link href="/shelves" className="btn secondary">Browse public shelves</Link>
+          </div>
+        </section>
+      </div>
+    );
+  }
   if (!shelfRes.ok) notFound();
   const shelf = (await shelfRes.json()) as Shelf;
 
@@ -70,6 +97,31 @@ export default async function ShelfPage({ params }: Props) {
     }),
   );
 
+  let owner: UserProfile | null = null;
+  try {
+    const ownerRes = await fetch(`${CORE_API_URL}/api/v1/users/by-id/${shelf.user_id}`, {
+      cache: "no-store",
+    });
+    if (ownerRes.ok) owner = (await ownerRes.json()) as UserProfile;
+  } catch {
+    // owner attribution is optional
+  }
+
+  const shelfCardParams = new URLSearchParams();
+  shelfCardParams.set("title", shelf.name);
+  if (owner) {
+    shelfCardParams.set("username", owner.username);
+    if (owner.avatar_url) shelfCardParams.set("avatarUrl", owner.avatar_url);
+  }
+  shelfCardParams.set("count", String(total));
+  shelfCardParams.set("visibility", shelf.visibility);
+  const shownCovers = books.filter((book) => book.cover_url).slice(0, 6);
+  if (shownCovers.length) {
+    shelfCardParams.set("coverUrls", shownCovers.map((book) => book.cover_url || "").join(","));
+    shelfCardParams.set("coverTitles", shownCovers.map((book) => book.title || "Untitled").join(","));
+  }
+  const shelfCardHref = `/share/shelf?${shelfCardParams.toString()}`;
+
   return (
     <div className="detail-page">
       <nav className="breadcrumb" aria-label="Breadcrumb">
@@ -95,7 +147,16 @@ export default async function ShelfPage({ params }: Props) {
               month: "short",
               day: "numeric",
             }).format(new Date(shelf.created_at))}
+            {owner ? ` · by @${owner.username}` : ""}
           </p>
+          <div className="shelf-share-row">
+            <ShareMenu cardHref={shelfCardHref} label="Share shelf" />
+            {owner ? (
+              <Link href={`/users/${owner.username}`} className="lp-link-btn">
+                View reader profile →
+              </Link>
+            ) : null}
+          </div>
         </div>
       </header>
 

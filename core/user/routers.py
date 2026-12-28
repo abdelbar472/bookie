@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..auth.schemas import UserResponse
+from ..auth.services import get_user_by_id as get_auth_user_by_id
 from ..auth.services import get_user_by_username as get_auth_user_by_username
 from ..auth.services import rotate_tokens
 from ..database import get_session
@@ -196,6 +197,18 @@ async def refresh(data: TokenRefreshRequest, session: AsyncSession = Depends(get
             detail="Invalid or expired refresh token",
         )
     return TokenResponse(access_token=tokens[0], refresh_token=tokens[1])
+
+
+@router.get("/users/by-id/{user_id}", response_model=ProfileResponse)
+async def get_user_by_id_route(
+    user_id: int,
+    session = Depends(get_session),
+):
+    """Fetch public profile fields by user id (used for shelf attribution)."""
+    auth_user = await get_auth_user_by_id(session, user_id)
+    if auth_user is None:
+        raise HTTPException(status_code=404, detail="User not found")
+    return await _profile_response(session, UserResponse.model_validate(auth_user))
 
 
 @router.get("/users/{username}", response_model=ProfileResponse)
