@@ -5,3 +5,4 @@ dummy_users.json
 
 .env
 .env.*
+__pycache__/
