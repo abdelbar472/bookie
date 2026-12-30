@@ -12,6 +12,7 @@ both disabled the monolith runs completely standalone.
 import asyncio
 import logging
 from typing import Any
+from uuid import UUID
 
 import grpc
 
@@ -105,7 +106,7 @@ async def get_book_details(isbn: str) -> dict[str, Any]:
 
 async def track_interaction(
     *,
-    user_id: int,
+    user_id: UUID,
     book_id: str,
     interaction_type: str,
     value: float = 0.0,

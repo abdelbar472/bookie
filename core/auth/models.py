@@ -1,3 +1,5 @@
+from uuid import UUID, uuid4
+
 from sqlmodel import SQLModel, Field
 from datetime import datetime, timezone
 from typing import Optional
@@ -6,7 +8,7 @@ from typing import Optional
 class User(SQLModel, table=True):
     __tablename__ = "users"
 
-    id: Optional[int] = Field(default=None, primary_key=True)
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
     email: str = Field(unique=True, index=True, max_length=255)
     username: str = Field(unique=True, index=True, max_length=100)
     hashed_password: str = Field(max_length=255)
@@ -20,9 +22,9 @@ class User(SQLModel, table=True):
 class RefreshToken(SQLModel, table=True):
     __tablename__ = "refresh_tokens"
 
-    id: Optional[int] = Field(default=None, primary_key=True)
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
     token: str = Field(unique=True, index=True, max_length=500)
-    user_id: int = Field(foreign_key="users.id")
+    user_id: UUID = Field(foreign_key="users.id")
     expires_at: datetime
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     is_revoked: bool = Field(default=False)

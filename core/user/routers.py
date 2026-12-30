@@ -6,7 +6,7 @@ auth module, and follow data directly from the follow module – all in-process.
 
 import logging
 from pathlib import Path
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -40,7 +40,7 @@ logger = logging.getLogger(__name__)
 async def _profile_response(
     session: AsyncSession,
     auth_user: UserResponse,
-    viewer_id: int | None = None,
+    viewer_id: UUID | None = None,
     include_private: bool = False,
 ) -> ProfileResponse:
     """Compose auth identity, local profile fields and follow counts."""
@@ -201,7 +201,7 @@ async def refresh(data: TokenRefreshRequest, session: AsyncSession = Depends(get
 
 @router.get("/users/by-id/{user_id}", response_model=ProfileResponse)
 async def get_user_by_id_route(
-    user_id: int,
+    user_id: UUID,
     session = Depends(get_session),
 ):
     """Fetch public profile fields by user id (used for shelf attribution)."""
@@ -238,7 +238,7 @@ async def get_user_by_username_route(
 
 @router.get("/users/{user_id}/follow-stats", response_model=FollowStatsResponse)
 async def follow_stats(
-    user_id: int,
+    user_id: UUID,
     viewer: UserResponse | None = Depends(get_optional_current_user),
     session: AsyncSession = Depends(get_session),
 ):
@@ -257,7 +257,7 @@ async def follow_stats(
 
 @router.get("/users/{user_id}/followers", response_model=UserSummaryListResponse)
 async def list_followers(
-    user_id: int,
+    user_id: UUID,
     skip: int = Query(0, ge=0),
     limit: int = Query(20, ge=1, le=100),
     viewer: UserResponse | None = Depends(get_optional_current_user),
@@ -277,7 +277,7 @@ async def list_followers(
 
 @router.get("/users/{user_id}/following", response_model=UserSummaryListResponse)
 async def list_following(
-    user_id: int,
+    user_id: UUID,
     skip: int = Query(0, ge=0),
     limit: int = Query(20, ge=1, le=100),
     viewer: UserResponse | None = Depends(get_optional_current_user),
@@ -297,8 +297,8 @@ async def list_following(
 
 @router.get("/users/{user_id}/is-following/{followee_id}")
 async def check_is_following(
-    user_id: int,
-    followee_id: int,
+    user_id: UUID,
+    followee_id: UUID,
     _: UserResponse = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
 ):

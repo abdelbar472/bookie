@@ -3,7 +3,7 @@
 import { createContext, useContext, useState, useEffect, type ReactNode } from "react";
 
 export interface User {
-  id: number;
+  id: string;
   username: string;
   email: string;
   full_name: string;

@@ -35,6 +35,7 @@ async def create_user_vector(
             payload.user_id,
             payload.liked_book_ids,
             payload.profile_text,
+            payload.book_weights,
         )
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))

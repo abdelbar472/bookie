@@ -117,7 +117,7 @@ export default function ShareCardClient({
   const [shelves, setShelves] = useState<Shelf[]>([]);
   const [selectedShelf, setSelectedShelf] = useState<Shelf | null>(null);
   const [shelfBooks, setShelfBooks] = useState<ShelfBookItem[]>([]);
-  const [selectedBookIds, setSelectedBookIds] = useState<Set<number>>(new Set());
+  const [selectedBookIds, setSelectedBookIds] = useState<Set<string>>(new Set());
   const [shelfLoading, setShelfLoading] = useState(false);
   const [shelfError, setShelfError] = useState("");
 
@@ -192,7 +192,7 @@ export default function ShareCardClient({
   }, [selectedShelf, isReady]);
 
   const rebuildCoverUrls = useCallback(
-    (ids: Set<number>, books: ShelfBookItem[]) => {
+    (ids: Set<string>, books: ShelfBookItem[]) => {
       return books
         .filter((b) => ids.has(b.id) && b.isbn)
         .map((b) => coverFromIsbn(b.isbn))
@@ -203,7 +203,7 @@ export default function ShareCardClient({
   );
 
   const toggleBook = useCallback(
-    (id: number) => {
+    (id: string) => {
       setSelectedBookIds((prev) => {
         const next = new Set(prev);
         if (next.has(id)) next.delete(id);

@@ -12,7 +12,7 @@ import json
 import logging
 from datetime import datetime, timezone
 from typing import Any
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from aiokafka import AIOKafkaProducer
 
@@ -88,7 +88,7 @@ async def _send(payload: dict[str, Any]) -> None:
 
 async def publish_interaction(
     *,
-    user_id: int | str,
+    user_id: UUID | str,
     book_id: str,
     interaction_type: str,
     value: float = 0.0,

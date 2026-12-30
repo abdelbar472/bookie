@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 from typing import Iterable, Optional
+from uuid import UUID
 import logging
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -13,7 +14,7 @@ from .schemas import UserSummary
 logger = logging.getLogger(__name__)
 
 
-async def get_or_create_profile(session: AsyncSession, user_id: int) -> UserProfile:
+async def get_or_create_profile(session: AsyncSession, user_id: UUID) -> UserProfile:
     """Get existing profile or create an empty one for the user."""
     result = await session.execute(
         select(UserProfile).where(UserProfile.user_id == user_id)
@@ -30,7 +31,7 @@ async def get_or_create_profile(session: AsyncSession, user_id: int) -> UserProf
 
 async def update_profile(
     session: AsyncSession,
-    user_id: int,
+    user_id: UUID,
     bio: Optional[str],
     avatar_url: Optional[str],
     location: Optional[str],
@@ -55,15 +56,17 @@ async def update_profile(
 
 async def get_profile_summaries(
     session: AsyncSession,
-    user_ids: Iterable[int],
-    viewer_id: Optional[int] = None,
-) -> dict[int, UserSummary]:
+    user_ids: Iterable[UUID],
+    viewer_id: Optional[UUID] = None,
+) -> dict[UUID, UserSummary]:
     """Return public identity cards for *user_ids*, keyed by user id.
 
     Missing users are simply omitted, which keeps follow lists and review
     bylines robust even if an account was removed out-of-band.
     """
-    ids = sorted({int(uid) for uid in user_ids})
+    ids = sorted(
+        {uid if isinstance(uid, UUID) else UUID(uid) for uid in user_ids}
+    )
     if not ids:
         return {}
 
@@ -75,7 +78,7 @@ async def get_profile_summaries(
     ).scalars().all()
     profile_map = {profile.user_id: profile for profile in profiles}
 
-    followed_ids: set[int] = set()
+    followed_ids: set[UUID] = set()
     if viewer_id is not None:
         followed_ids = {
             int(followee_id)
@@ -89,7 +92,7 @@ async def get_profile_summaries(
             ).scalars().all()
         }
 
-    summaries: dict[int, UserSummary] = {}
+    summaries: dict[UUID, UserSummary] = {}
     for user in users:
         if user.id is None:
             continue

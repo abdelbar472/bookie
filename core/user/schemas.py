@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from pydantic import BaseModel, ConfigDict
 from typing import Optional, List
 from datetime import datetime
@@ -5,7 +7,7 @@ from datetime import datetime
 
 class UserPayload(BaseModel):
     """User data received from Auth service via gRPC"""
-    id: int
+    id: UUID
     username: str
     email: str
     full_name: str
@@ -15,7 +17,7 @@ class UserPayload(BaseModel):
 
 class ProfileResponse(BaseModel):
     """Combined response: auth data + local profile data"""
-    id: int
+    id: UUID
     username: str
     email: str
     full_name: str
@@ -37,7 +39,7 @@ class ProfileResponse(BaseModel):
 
 class UserSummary(BaseModel):
     """Compact public identity used in follow lists and review bylines."""
-    id: int
+    id: UUID
     username: str
     full_name: str = ""
     bio: Optional[str] = None
@@ -66,7 +68,7 @@ class TokenResponse(BaseModel):
 
 class FollowStatsResponse(BaseModel):
     """Follower / following counts plus the viewer's relationship state."""
-    user_id: int
+    user_id: UUID
     followers_count: int
     following_count: int
     is_following: bool = False

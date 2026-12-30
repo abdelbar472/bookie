@@ -74,9 +74,15 @@ async def update_user_from_interaction(
         for item in (payload.get("liked_book_ids") or [])
         if str(item).strip()
     ]
+    book_weights: dict[str, float] = {
+        str(k): float(v)
+        for k, v in (payload.get("book_weights") or {}).items()
+        if str(k).strip()
+    }
 
     resolved = await resolve_book_id(book_id)
     interaction = str(interaction_type or "").strip().lower()
+    weight = float(value) if value and float(value) > 0 else 1.0
     positive = (
         bool(resolved)
         and interaction not in _NEGATIVE_INTERACTIONS
@@ -84,8 +90,13 @@ async def update_user_from_interaction(
     )
     if positive and resolved not in liked:
         liked.append(resolved)
+        book_weights[resolved] = weight
+    elif positive and resolved in liked:
+        # Refresh the weight on repeat interactions (e.g. re-rating a book).
+        book_weights[resolved] = weight
     elif interaction in _NEGATIVE_INTERACTIONS and resolved:
         liked = [item for item in liked if item != resolved]
+        book_weights.pop(resolved, None)
 
     text = str(profile_text or "").strip() or str(payload.get("profile_text") or "").strip()
     if not liked and not text:
@@ -94,8 +105,13 @@ async def update_user_from_interaction(
             f"on book {book_id or 'unknown'}"
         )
 
-    result = await upsert_user_vector(database, uid, liked, text)
-    return {**result, "resolved_book_id": resolved, "liked_book_ids": liked}
+    result = await upsert_user_vector(database, uid, liked, text, book_weights)
+    return {
+        **result,
+        "resolved_book_id": resolved,
+        "liked_book_ids": liked,
+        "book_weights": book_weights,
+    }
 
 
 __all__ = ["resolve_book_id", "update_user_from_interaction"]

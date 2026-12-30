@@ -1,8 +1,8 @@
 export type ProgressStatus = "reading" | "read" | "paused" | "dropped";
 
 export type BookProgress = {
-  id: number;
-  user_id: number;
+  id: string;
+  user_id: string;
   isbn: string;
   current_page: number;
   total_pages: number | null;
@@ -25,8 +25,8 @@ export type ProgressUpsertRequest = {
 };
 
 export type BookQuote = {
-  id: number;
-  user_id: number;
+  id: string;
+  user_id: string;
   isbn: string;
   content: string;
   page: number | null;
@@ -51,7 +51,7 @@ export type QuoteListResponse = {
 };
 
 export type BookEdition = {
-  id: number;
+  id: string;
   isbn: string;
   format: "hardcover" | "paperback" | "ebook" | "audiobook" | "other";
   publisher: string | null;
@@ -163,7 +163,7 @@ export const readingApi = {
   },
 
   deleteQuote: (
-    quoteId: number,
+    quoteId: string,
     authFetch: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>,
   ) =>
     readingFetch<void>(

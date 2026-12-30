@@ -1,5 +1,7 @@
 """Reading lifecycle models: progress, quotes, editions."""
 
+from uuid import UUID, uuid4
+
 from datetime import datetime, timezone
 from typing import Optional
 
@@ -18,8 +20,8 @@ class BookProgress(SQLModel, table=True):
         UniqueConstraint("user_id", "isbn", name="uq_progress_user_isbn"),
     )
 
-    id: Optional[int] = Field(default=None, primary_key=True)
-    user_id: int = Field(index=True)
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    user_id: UUID = Field(index=True)
     isbn: str = Field(index=True, max_length=120)
     current_page: int = Field(default=0, ge=0)
     total_pages: int | None = Field(default=None, ge=1)
@@ -36,8 +38,8 @@ class BookQuote(SQLModel, table=True):
 
     __tablename__ = "book_quotes"
 
-    id: Optional[int] = Field(default=None, primary_key=True)
-    user_id: int = Field(index=True)
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    user_id: UUID = Field(index=True)
     isbn: str = Field(index=True, max_length=120)
     content: str = Field(max_length=4000)
     page: Optional[int] = Field(default=None, ge=1)
@@ -55,7 +57,7 @@ class BookEdition(SQLModel, table=True):
         UniqueConstraint("isbn", "format", name="uq_edition_isbn_format"),
     )
 
-    id: Optional[int] = Field(default=None, primary_key=True)
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
     isbn: str = Field(index=True, max_length=120)
     format: str = Field(max_length=40)  # hardcover | paperback | ebook | audiobook | other
     publisher: Optional[str] = Field(default=None, max_length=200)
@@ -73,7 +75,7 @@ class BookView(SQLModel, table=True):
         UniqueConstraint("user_id", "isbn", name="uq_view_user_isbn"),
     )
 
-    id: Optional[int] = Field(default=None, primary_key=True)
-    user_id: int = Field(index=True)
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    user_id: UUID = Field(index=True)
     isbn: str = Field(index=True, max_length=120)
     viewed_at: datetime = Field(default_factory=utc_now)

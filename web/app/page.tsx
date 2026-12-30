@@ -2,6 +2,7 @@ import Link from "next/link";
 import { listAuthors, listBooks, listSeries } from "@/lib/catalogue";
 import BookCard, { BookCover } from "@/components/book-card";
 import SearchForm from "@/components/search-form";
+import { Recommendations } from "@/components/recommendations";
 
 export const dynamic = "force-dynamic";
 
@@ -121,6 +122,24 @@ export default async function HomePage() {
           </div>
         </section>
       )}
+
+      <section className="section" aria-labelledby="recommended-title">
+        <div className="section-head">
+          <div>
+            <h2 id="recommended-title" className="section-title">
+              Recommended for you
+            </h2>
+            <p className="section-sub">
+              Personalized suggestions based on your reading profile.
+            </p>
+          </div>
+          <Link href="/books" className="section-link">
+            Browse all →
+          </Link>
+        </div>
+
+        <Recommendations isbn="" title="books" className="home-recommendations" />
+      </section>
 
       {arabic.items.length > 0 ? (
         <section className="section" aria-labelledby="arabic-title">

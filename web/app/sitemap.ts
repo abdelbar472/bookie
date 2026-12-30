@@ -57,7 +57,7 @@ async function fetchAllSeries() {
 }
 
 async function fetchAllPublicShelves() {
-  const items = [] as Array<{ id: number; name: string; updated_at: string }>;
+  const items = [] as Array<{ id: string; name: string; updated_at: string }>;
   let skip = 0;
   const limit = 100;
   for (;;) {
@@ -71,7 +71,7 @@ async function fetchAllPublicShelves() {
 }
 
 type ShelfWithBooks = {
-  id: number;
+  id: string;
   name: string;
   updated_at: string;
   book_count?: number;

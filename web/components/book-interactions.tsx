@@ -29,8 +29,8 @@ type BookStats = {
 };
 
 type Shelf = {
-  id: number;
-  user_id: number;
+  id: string;
+  user_id: string;
   name: string;
   visibility: string;
   created_at: string;
@@ -38,8 +38,8 @@ type Shelf = {
 };
 
 type ShelfItem = {
-  id: number;
-  shelf_id: number;
+  id: string;
+  shelf_id: string;
   isbn: string;
   position: number;
   created_at: string;
@@ -119,8 +119,8 @@ function CommentByline({
   likedByMe,
 }: {
   comment: Review;
-  currentUserId: number | null;
-  onDelete: (commentId: number) => void;
+  currentUserId: string | null;
+  onDelete: (commentId: string) => void;
   bookTitle: string;
   bookId: string;
   bookIsbn: string;
@@ -212,9 +212,9 @@ function ReviewComments({
 }: {
   review: Review;
   open: boolean;
-  currentUserId: number | null;
+  currentUserId: string | null;
   authFetch: MutableRefObject<AuthFetch>;
-  onCountChange: (reviewId: number, delta: number) => void;
+  onCountChange: (reviewId: string, delta: number) => void;
   bookTitle: string;
   bookId: string;
   bookIsbn: string;
@@ -286,7 +286,7 @@ function ReviewComments({
     }
   };
 
-  const deleteComment = async (commentId: number) => {
+  const deleteComment = async (commentId: string) => {
     if (!window.confirm("Delete this comment?")) return;
     setError("");
     setNotice("");
@@ -458,8 +458,8 @@ export default function BookInteractions({
   const [stats, setStats] = useState<BookStats | null>(null);
   const [reviews, setReviews] = useState<Review[]>([]);
   const [shelves, setShelves] = useState<Shelf[]>([]);
-  const [membership, setMembership] = useState<Record<number, boolean>>({});
-  const [selectedShelfId, setSelectedShelfId] = useState<number | null>(null);
+  const [membership, setMembership] = useState<Record<string, boolean>>({});
+  const [selectedShelfId, setSelectedShelfId] = useState<string | null>(null);
   const [showNewShelf, setShowNewShelf] = useState(false);
   const [newShelfName, setNewShelfName] = useState("");
   const [newShelfVisibility, setNewShelfVisibility] = useState<"private" | "public">("private");
@@ -475,9 +475,9 @@ export default function BookInteractions({
   const [reviewBusy, setReviewBusy] = useState(false);
   const [reviewError, setReviewError] = useState("");
   const [reviewNotice, setReviewNotice] = useState("");
-  const [openComments, setOpenComments] = useState<Record<number, boolean>>({});
+  const [openComments, setOpenComments] = useState<Record<string, boolean>>({});
 
-  const updateReplyCount = useCallback((reviewId: number, delta: number) => {
+  const updateReplyCount = useCallback((reviewId: string, delta: number) => {
     setReviews((current) =>
       current.map((review) =>
         review.id === reviewId
@@ -512,7 +512,7 @@ export default function BookInteractions({
         const nextReviews = reviewsRes.ok ? ((await reviewsRes.json()) as ReviewList).items : [];
 
         let nextShelves: Shelf[] = [];
-        const nextMembership: Record<number, boolean> = {};
+        const nextMembership: Record<string, boolean> = {};
         if (signedIn) {
           const shelvesRes = await authFetch.current(`/api/bff/core/social/shelves/me?limit=100`);
           nextShelves = shelvesRes.ok ? ((await shelvesRes.json()) as Shelf[]) : [];
@@ -589,7 +589,7 @@ export default function BookInteractions({
     }
   };
 
-  const addToShelf = async (shelfId: number) => {
+  const addToShelf = async (shelfId: string) => {
     setShelfBusy(true);
     setActionError("");
     try {
@@ -607,7 +607,7 @@ export default function BookInteractions({
     }
   };
 
-  const removeFromShelf = async (shelfId: number) => {
+  const removeFromShelf = async (shelfId: string) => {
     setShelfBusy(true);
     setActionError("");
     try {
@@ -695,7 +695,7 @@ export default function BookInteractions({
     }
   };
 
-  const deleteReview = async (reviewId: number) => {
+  const deleteReview = async (reviewId: string) => {
     if (!window.confirm("Delete this review?")) return;
     setReviewError("");
     setReviewNotice("");

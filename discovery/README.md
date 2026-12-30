@@ -12,8 +12,9 @@ See the [root architecture map](../README.md#communication-map) for the full pic
 
 - Embed books with a local multilingual model (FastEmbed)
 - Semantic search (Arabic + English)
-- Build user preference vectors from likes / interactions
-- Recommend books near a user vector
+- Build **per-user** preference vectors from likes / interactions
+- **Weighted user embeddings** — when `book_weights` (ratings) are supplied, the user vector is a weighted average of individual book vectors, so books a user rates higher pull their profile toward that content. Each user thus has their own distinct embedding.
+- Recommend books near a user vector, excluding already-liked books
 - Answer questions over the catalogue (extractive or optional OpenAI-generated)
 
 ---
@@ -66,12 +67,19 @@ curl -X POST http://127.0.0.1:8002/api/v1/discovery/vectors/books/reindex \
 # Semantic search (Arabic)
 curl "http://127.0.0.1:8002/api/v1/discovery/vectors/books/search?q=%D8%A7%D9%84%D8%AE%D9%8A%D9%85%D9%8A%D8%A1&limit=5"
 
-# Create user vector
+# Create user vector (equal weights)
 curl -X POST http://127.0.0.1:8002/api/v1/discovery/vectors/users \
   -H "Content-Type: application/json" \
   -d '{"user_id":"user-1","liked_book_ids":["BOOK_ID"],"profile_text":"Arabic fantasy"}'
 
-# Recommendations
+# Create user vector with per-book weights (ratings). Books with higher weights
+# pull the user embedding toward their content, so each user gets a distinct
+# embedding and personalized recommendations.
+curl -X POST http://127.0.0.1:8002/api/v1/discovery/vectors/users \
+  -H "Content-Type: application/json" \
+  -d '{"user_id":"user-1","liked_book_ids":["BOOK_A","BOOK_B"],"book_weights":{"BOOK_A":5.0,"BOOK_B":2.0},"profile_text":"Arabic fantasy"}'
+
+# Recommendations (different per user because each user has their own vector)
 curl "http://127.0.0.1:8002/api/v1/discovery/vectors/recommendations?user_id=user-1&limit=5"
 
 # RAG
@@ -96,6 +104,8 @@ Discovery consumes four topics:
 Consumer group: `discovery-indexer` (`auto_offset_reset=latest`).
 
 Negative interactions (`dislike`, `unlike`, `hide`, `remove`, `ignore`) remove the book from the user’s liked list.
+
+Interaction values are used as per-book weights: a 5-star rating contributes more to a user’s embedding than a 1-star rating or a plain like, so each user’s vector reflects the strength of their preferences.
 
 If Kafka is unavailable, Discovery still serves all HTTP/gRPC routes; `/health` simply reports `"kafka": false`.
 

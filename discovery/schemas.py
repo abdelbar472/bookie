@@ -22,12 +22,17 @@ class UserVectorRequest(BaseModel):
     user_id: str = Field(min_length=1)
     liked_book_ids: list[str] = Field(default_factory=list)
     profile_text: str = ""
+    # Optional per-book weights (e.g. ratings). Books with higher weights pull
+    # the user embedding toward their content, making each user's embedding
+    # distinct.
+    book_weights: dict[str, float] = Field(default_factory=dict)
 
 
 class UserVectorResponse(BaseModel):
     user_id: str
     books_used: int
     indexed: bool
+    book_weights: dict[str, float] = Field(default_factory=dict)
 
 
 class SemanticSearchResponse(BaseModel):

@@ -1,4 +1,5 @@
 import logging
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -23,8 +24,8 @@ logger = logging.getLogger(__name__)
 
 @router.post("/{followee_id}", response_model=FollowResponse, status_code=status.HTTP_201_CREATED)
 async def follow(
-    followee_id: int,
-    current_user_id: int = Depends(get_current_user_id),
+    followee_id: UUID,
+    current_user_id: UUID = Depends(get_current_user_id),
     session: AsyncSession = Depends(get_session),
 ):
     """Follow a user by their user_id. Requires a valid Bearer token."""
@@ -41,8 +42,8 @@ async def follow(
 
 @router.delete("/{followee_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def unfollow(
-    followee_id: int,
-    current_user_id: int = Depends(get_current_user_id),
+    followee_id: UUID,
+    current_user_id: UUID = Depends(get_current_user_id),
     session: AsyncSession = Depends(get_session),
 ):
     """Unfollow a user by their user_id."""
@@ -54,8 +55,8 @@ async def unfollow(
 
 @router.get("/check/{followee_id}")
 async def check_follow(
-    followee_id: int,
-    current_user_id: int = Depends(get_current_user_id),
+    followee_id: UUID,
+    current_user_id: UUID = Depends(get_current_user_id),
     session: AsyncSession = Depends(get_session),
 ):
     """Check whether the current user follows *followee_id*."""
@@ -67,10 +68,10 @@ async def check_follow(
 
 @router.get("/users/{user_id}/followers", response_model=FollowListResponse)
 async def list_followers(
-    user_id: int,
+    user_id: UUID,
     skip: int = Query(0, ge=0),
     limit: int = Query(20, ge=1, le=100),
-    _: int = Depends(get_current_user_id),
+    _: UUID = Depends(get_current_user_id),
     session: AsyncSession = Depends(get_session),
 ):
     """Paginated list of followers for *user_id*."""
@@ -80,10 +81,10 @@ async def list_followers(
 
 @router.get("/users/{user_id}/following", response_model=FollowListResponse)
 async def list_following(
-    user_id: int,
+    user_id: UUID,
     skip: int = Query(0, ge=0),
     limit: int = Query(20, ge=1, le=100),
-    _: int = Depends(get_current_user_id),
+    _: UUID = Depends(get_current_user_id),
     session: AsyncSession = Depends(get_session),
 ):
     """Paginated list of users that *user_id* follows."""
@@ -93,8 +94,8 @@ async def list_following(
 
 @router.get("/users/{user_id}/stats", response_model=FollowStats)
 async def follow_stats(
-    user_id: int,
-    _: int = Depends(get_current_user_id),
+    user_id: UUID,
+    _: UUID = Depends(get_current_user_id),
     session: AsyncSession = Depends(get_session),
 ):
     """Follower / following counts for *user_id*."""

@@ -1,5 +1,6 @@
 import logging
 from typing import List, Tuple
+from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import func, select
@@ -12,8 +13,8 @@ logger = logging.getLogger(__name__)
 
 async def follow_user(
     session: AsyncSession,
-    follower_id: int,
-    followee_id: int,
+    follower_id: UUID,
+    followee_id: UUID,
 ) -> Follow:
     """Create a follow relationship. Raises ValueError on self-follow or duplicate."""
     if follower_id == followee_id:
@@ -39,8 +40,8 @@ async def follow_user(
 
 async def unfollow_user(
     session: AsyncSession,
-    follower_id: int,
-    followee_id: int,
+    follower_id: UUID,
+    followee_id: UUID,
 ) -> None:
     """Delete a follow relationship. Raises ValueError if it doesn't exist."""
     result = await session.execute(
@@ -60,8 +61,8 @@ async def unfollow_user(
 
 async def is_following(
     session: AsyncSession,
-    follower_id: int,
-    followee_id: int,
+    follower_id: UUID,
+    followee_id: UUID,
 ) -> bool:
     result = await session.execute(
         select(Follow).where(
@@ -74,7 +75,7 @@ async def is_following(
 
 async def get_followers(
     session: AsyncSession,
-    user_id: int,
+    user_id: UUID,
     skip: int = 0,
     limit: int = 20,
 ) -> Tuple[List[FollowerEntry], int]:
@@ -100,7 +101,7 @@ async def get_followers(
 
 async def get_following(
     session: AsyncSession,
-    user_id: int,
+    user_id: UUID,
     skip: int = 0,
     limit: int = 20,
 ) -> Tuple[List[FollowerEntry], int]:
@@ -126,7 +127,7 @@ async def get_following(
 
 async def get_follow_stats(
     session: AsyncSession,
-    user_id: int,
+    user_id: UUID,
 ) -> dict:
     followers_count = (
         await session.execute(

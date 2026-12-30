@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { ImageResponse } from "next/og";
 
 export const runtime = "edge";
 
@@ -268,8 +269,66 @@ export async function GET(req: NextRequest) {
   const bookUrl = searchParams.get("bookUrl") || null;
   const authorUrl = searchParams.get("authorUrl") || null;
   const avatarUrl = searchParams.get("avatarUrl") || null;
-  const coverHref = await resolveCoverHref(coverUrl, isbn, new URL(req.url).origin);
+  const wantsPng = searchParams.get("format") === "png" || searchParams.get("thumbnail") === "1";
+
+  const origin = new URL(req.url).origin;
+  const coverHref = await resolveCoverHref(coverUrl, isbn, origin);
   const hasCover = Boolean(coverHref);
+
+  if (wantsPng) {
+    const size = 500;
+    const initial = (title || "B").trim().slice(0, 1).toUpperCase() || "B";
+    return new ImageResponse(
+      (
+        <div
+          style={{
+            width: "100%",
+            height: "100%",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            background: "linear-gradient(135deg, #0f172a 0%, #1e293b 100%)",
+            overflow: "hidden",
+            position: "relative",
+          }}
+        >
+          {coverHref ? (
+            <img
+              src={coverHref}
+              alt=""
+              width={size}
+              height={size}
+              style={{
+                width: "100%",
+                height: "100%",
+                objectFit: "cover",
+                objectPosition: "center",
+                display: "flex",
+              }}
+            />
+          ) : (
+            <div
+              style={{
+                width: "100%",
+                height: "100%",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                background: "linear-gradient(135deg, #155e75 0%, #312e81 100%)",
+                color: "#f8fafc",
+                fontSize: 180,
+                fontWeight: 700,
+                fontFamily: "Georgia, serif",
+              }}
+            >
+              {initial}
+            </div>
+          )}
+        </div>
+      ),
+      { width: size, height: size }
+    );
+  }
 
   // Resolve up to 6 cover URLs for shelf cards (comma-separated list).
   const shelfCoverHrefs: string[] = [];

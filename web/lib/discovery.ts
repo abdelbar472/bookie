@@ -15,6 +15,24 @@ export type SemanticSearchResponse = {
   items: SemanticMatch[];
 };
 
+export type RecommendationItem = {
+  book_id: string;
+  score: number;
+  title: string;
+  authors: string[];
+  description?: string | null;
+  language: string;
+  cover_url?: string | null;
+  url?: string | null;
+  reason?: string;
+};
+
+export type RecommendationResponse = {
+  user_id: string;
+  count: number;
+  items: RecommendationItem[];
+};
+
 const DISCOVERY_API_URL = (process.env.DISCOVERY_API_URL || "http://127.0.0.1:8002").replace(/\/$/, "");
 
 export async function discoveryFetch<T>(
@@ -34,4 +52,9 @@ export async function searchSimilarBooks(query: string, limit = 8, language?: st
   const q = new URLSearchParams({ q: query, limit: String(limit) });
   if (language) q.set("language", language);
   return discoveryFetch<SemanticSearchResponse>(`/api/v1/discovery/vectors/books/search?${q.toString()}`);
+}
+
+export async function getRecommendationsForUser(userId: string, limit = 8) {
+  const q = new URLSearchParams({ user_id: userId, limit: String(limit) });
+  return discoveryFetch<RecommendationResponse>(`/api/v1/discovery/vectors/recommendations?${q.toString()}`);
 }

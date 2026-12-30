@@ -23,8 +23,8 @@ import ShareMenu from "@/components/share-menu";
 const emptyForm = { bio: "", location: "", website: "", avatar_url: "" };
 
 type Shelf = {
-  id: number;
-  user_id: number;
+  id: string;
+  user_id: string;
   name: string;
   visibility: string;
   created_at: string;
@@ -143,7 +143,7 @@ export default function ProfileView({
   const [progress, setProgress] = useState<BookProgress[]>([]);
   const [shelves, setShelves] = useState<Shelf[]>([]);
   const [reviews, setReviews] = useState<Review[]>([]);
-  const [shelfBooks, setShelfBooks] = useState<Record<number, ShelfBookItem[]>>({});
+  const [shelfBooks, setShelfBooks] = useState<Record<string, ShelfBookItem[]>>({});
   const [ratings, setRatings] = useState<Record<string, number>>({});
   const [tab, setTab] = useState<Tab>("overview");
   const [loading, setLoading] = useState(true);
@@ -228,14 +228,14 @@ export default function ProfileView({
           }
         }),
       );
-      const result = Object.fromEntries(entries) as Record<number, ShelfBookItem[]>;
+      const result = Object.fromEntries(entries) as Record<string, ShelfBookItem[]>;
       setShelfBooks(result);
       return result;
     },
     [loadAllBookTitles],
   );
 
-  const loadProgress = useCallback(async (userId?: number): Promise<BookProgress[]> => {
+  const loadProgress = useCallback(async (userId?: string): Promise<BookProgress[]> => {
     const endpoint =
       userId === undefined
         ? `/api/bff/core/reading/progress/me?limit=50`
@@ -387,7 +387,7 @@ export default function ProfileView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isReady, own, user?.id, username]);
 
-  const isOwn = (id: number) => Boolean(user && user.id === id);
+  const isOwn = (id: string) => Boolean(user && user.id === id);
 
   const toggleFollow = async () => {
     if (!profile) return;
@@ -594,6 +594,22 @@ export default function ProfileView({
   }
   const profileCardHref = `/share/profile?${profileCardParams.toString()}`;
 
+  const profileOgParams = new URLSearchParams();
+  profileOgParams.set("type", "profile");
+  profileOgParams.set("title", displayName(profile));
+  profileOgParams.set("username", profile.username);
+  if (profile.bio) profileOgParams.set("quote", profile.bio);
+  if (profile.avatar_url) profileOgParams.set("avatarUrl", profile.avatar_url);
+  profileOgParams.set("booksRead", String(booksRead));
+  profileOgParams.set("readingNow", String(currentlyReading));
+  profileOgParams.set("pages", String(totalPagesRead));
+  profileOgParams.set("count", String(reviews.length));
+  if (showcaseBooks.length) {
+    profileOgParams.set("coverUrls", showcaseBooks.map((book) => book.cover_url || "").join(","));
+    profileOgParams.set("coverTitles", showcaseBooks.map((book) => book.title).join(","));
+  }
+  const profileCardOgUrl = `${window.location.origin}/api/og/reading-card?${profileOgParams.toString()}`;
+
   const diaryEntries = isSelf
     ? [
         ...progress.map((p) => ({
@@ -732,7 +748,7 @@ export default function ProfileView({
                 Sign in to follow
               </Link>
             )}
-            <ShareMenu cardHref={profileCardHref} label="Share" dark />
+            <ShareMenu cardHref={profileCardHref} ogUrl={profileCardOgUrl} label="Share" dark />
           </div>
         </header>
 

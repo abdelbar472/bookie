@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 import uuid
 from typing import Any, Iterable
 
@@ -261,28 +262,135 @@ async def search_books_semantic(
     return [_search_result(point) for point in response.points]
 
 
+async def _get_book_vector(book_id: str, db: Any) -> list[float] | None:
+    """Fetch a single book's vector from Qdrant, falling back to re-embedding.
+
+    Used when computing a weighted user embedding from individual book vectors.
+    """
+    client = get_qdrant_client()
+    try:
+        records = await client.retrieve(
+            collection_name=settings.QDRANT_BOOKS_COLLECTION,
+            ids=[point_id("book", book_id)],
+            with_vectors=True,
+            with_payload=False,
+        )
+        if records:
+            vector = records[0].vector
+            if isinstance(vector, dict):
+                vector = next(iter(vector.values()))
+            return list(vector)
+    except Exception as exc:
+        logger.warning("Could not fetch Qdrant vector for book %s: %s", book_id, exc)
+    # Fallback: re-embed from the catalogue document.
+    try:
+        doc = await db.books.find_one({"_id": book_id})
+        if doc:
+            vectors = await embed_texts([text_for_book(doc)])
+            if vectors:
+                return vectors[0]
+    except Exception as exc:
+        logger.warning("Could not re-embed book %s from MongoDB: %s", book_id, exc)
+    return None
+
+
+async def _weighted_average_vectors(
+    weighted: list[tuple[list[float], float]],
+) -> list[float] | None:
+    """Compute the weighted average of vectors, normalized to unit length.
+
+    Each ``(vector, weight)`` pair contributes proportionally to its weight,
+    so higher-rated books pull a user's embedding toward their content.
+    """
+    if not weighted:
+        return None
+    dim = len(weighted[0][0])
+    total_weight = 0.0
+    accum = [0.0] * dim
+    for vector, weight in weighted:
+        if not vector or weight <= 0:
+            continue
+        for i, v in enumerate(vector):
+            accum[i] += v * weight
+        total_weight += weight
+    if total_weight <= 0:
+        return None
+    result = [v / total_weight for v in accum]
+    norm = math.sqrt(sum(v * v for v in result))
+    if norm > 0:
+        result = [v / norm for v in result]
+    return result
+
+
 async def upsert_user_vector(
     db: Any,
     user_id: str,
     liked_book_ids: list[str],
     profile_text: str = "",
+    book_weights: dict[str, float] | None = None,
 ) -> dict[str, Any]:
-    """Embed one user from liked books plus optional free-text profile."""
+    """Embed one user from liked books plus optional free-text profile.
+
+    When ``book_weights`` is provided (e.g. per-book ratings), the user vector
+    is a weighted average of individual book vectors, so books the user rated
+    higher influence the profile more. Each user thus gets their own distinct
+    embedding, and recommendations change from user to user accordingly.
+
+    Falls back to the original combined-text embedding when no weights are
+    supplied.
+    """
     await ensure_collections()
     liked = [str(book_id).strip() for book_id in liked_book_ids if str(book_id).strip()]
-    docs = (
-        await db.books.find({"_id": {"$in": liked}}).to_list(length=max(1, len(liked)))
-        if liked
-        else []
-    )
-    parts = [profile_text.strip(), *(text_for_book(doc) for doc in docs)]
-    text = " | ".join(part for part in parts if part)
-    if not text:
+    weights = dict(book_weights or {})
+
+    # Build weighted book vectors when weights are provided.
+    weighted_vectors: list[tuple[list[float], float]] = []
+    docs: list[dict[str, Any]] = []
+    if liked:
+        docs = (
+            await db.books.find({"_id": {"$in": liked}}).to_list(
+                length=max(1, len(liked))
+            )
+        )
+        for doc in docs:
+            book_id = str(doc.get("_id") or doc.get("id") or "")
+            if not book_id:
+                continue
+            weight = float(weights.get(book_id, 1.0))
+            vector = await _get_book_vector(book_id, db)
+            if vector is None:
+                vectors = await embed_texts([text_for_book(doc)])
+                if vectors:
+                    vector = vectors[0]
+            if vector:
+                weighted_vectors.append((vector, weight))
+
+    profile_text = str(profile_text or "").strip()
+    profile_vector: list[float] | None = None
+    if profile_text:
+        profile_vector = (await embed_texts([profile_text]))[0]
+
+    # Compute the final user vector.
+    if weighted_vectors and profile_vector is not None:
+        combined = list(weighted_vectors)
+        combined.append((profile_vector, 1.0))
+        vector = await _weighted_average_vectors(combined)
+    elif weighted_vectors:
+        vector = await _weighted_average_vectors(weighted_vectors)
+    elif profile_vector is not None:
+        vector = profile_vector
+    else:
         raise ValueError(
             "Provide profile_text or at least one known liked_book_ids value."
         )
 
-    vector = (await embed_texts([text]))[0]
+    # Normalize so cosine distance behaves consistently.
+    if vector:
+        norm = math.sqrt(sum(v * v for v in vector))
+        if norm > 0:
+            vector = [v / norm for v in vector]
+
+    stored_weights = {bid: float(weights.get(bid, 1.0)) for bid in liked}
     await get_qdrant_client().upsert(
         collection_name=settings.QDRANT_USERS_COLLECTION,
         points=[
@@ -292,6 +400,7 @@ async def upsert_user_vector(
                 payload={
                     "user_id": user_id,
                     "liked_book_ids": liked,
+                    "book_weights": stored_weights,
                     "source_count": len(docs),
                     "profile_text": profile_text,
                 },

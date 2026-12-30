@@ -6,6 +6,7 @@ same DB session as the request. No network hop, no duplicated clients.
 """
 
 import logging
+from uuid import UUID
 
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -55,7 +56,7 @@ async def get_current_user(
 
 async def get_current_user_id(
     current_user: auth_schemas.UserResponse = Depends(get_current_user),
-) -> int:
+) -> UUID:
     """Convenience dependency for modules that only need the user id."""
     return current_user.id
 

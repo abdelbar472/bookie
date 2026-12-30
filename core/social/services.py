@@ -1,18 +1,19 @@
 from datetime import datetime, timezone
 from typing import Tuple
+from uuid import UUID
 
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .models import BookLike, BookRating, BookReview, ReviewLike, Shelf, ShelfItem
+from .models import BookLike, BookRating, BookReview, ReviewLike, Shelf, ShelfItem, UserShelf
 
 
 def utc_now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-async def like_book(session: AsyncSession, user_id: int, isbn: str) -> BookLike:
+async def like_book(session: AsyncSession, user_id: UUID, isbn: str) -> BookLike:
     existing = (
         await session.execute(
             select(BookLike).where(BookLike.user_id == user_id, BookLike.isbn == isbn)
@@ -40,7 +41,7 @@ async def like_book(session: AsyncSession, user_id: int, isbn: str) -> BookLike:
         raise
 
 
-async def unlike_book(session: AsyncSession, user_id: int, isbn: str) -> bool:
+async def unlike_book(session: AsyncSession, user_id: UUID, isbn: str) -> bool:
     row = (
         await session.execute(
             select(BookLike).where(BookLike.user_id == user_id, BookLike.isbn == isbn)
@@ -53,7 +54,7 @@ async def unlike_book(session: AsyncSession, user_id: int, isbn: str) -> bool:
     return True
 
 
-async def upsert_rating(session: AsyncSession, user_id: int, isbn: str, rating: float) -> BookRating:
+async def upsert_rating(session: AsyncSession, user_id: UUID, isbn: str, rating: float) -> BookRating:
     row = (
         await session.execute(
             select(BookRating).where(BookRating.user_id == user_id, BookRating.isbn == isbn)
@@ -89,7 +90,7 @@ async def upsert_rating(session: AsyncSession, user_id: int, isbn: str, rating: 
         raise
 
 
-async def get_my_rating(session: AsyncSession, user_id: int, isbn: str) -> BookRating | None:
+async def get_my_rating(session: AsyncSession, user_id: UUID, isbn: str) -> BookRating | None:
     return (
         await session.execute(
             select(BookRating).where(BookRating.user_id == user_id, BookRating.isbn == isbn)
@@ -99,7 +100,7 @@ async def get_my_rating(session: AsyncSession, user_id: int, isbn: str) -> BookR
 
 async def create_review(
     session: AsyncSession,
-    user_id: int,
+    user_id: UUID,
     isbn: str,
     title: str,
     content: str,
@@ -113,8 +114,8 @@ async def create_review(
 
 async def create_review_reply(
     session: AsyncSession,
-    user_id: int,
-    parent_review_id: int,
+    user_id: UUID,
+    parent_review_id: UUID,
     title: str,
     content: str,
 ) -> BookReview:
@@ -139,8 +140,8 @@ async def create_review_reply(
 
 async def update_review(
     session: AsyncSession,
-    user_id: int,
-    review_id: int,
+    user_id: UUID,
+    review_id: UUID,
     title: str | None,
     content: str | None,
 ) -> BookReview:
@@ -163,7 +164,7 @@ async def update_review(
     return row
 
 
-async def delete_review(session: AsyncSession, user_id: int, review_id: int) -> None:
+async def delete_review(session: AsyncSession, user_id: UUID, review_id: UUID) -> None:
     row = (
         await session.execute(select(BookReview).where(BookReview.id == review_id))
     ).scalar_one_or_none()
@@ -224,7 +225,7 @@ async def list_book_reviews(
 
 async def list_user_reviews(
     session: AsyncSession,
-    user_id: int,
+    user_id: UUID,
     skip: int = 0,
     limit: int = 20,
 ) -> Tuple[list[BookReview], int]:
@@ -250,7 +251,7 @@ async def list_user_reviews(
 
 async def list_review_replies(
     session: AsyncSession,
-    parent_review_id: int,
+    parent_review_id: UUID,
     skip: int = 0,
     limit: int = 20,
 ) -> Tuple[list[BookReview], int]:
@@ -280,7 +281,7 @@ async def list_review_replies(
     return list(rows), int(total)
 
 
-async def like_review(session: AsyncSession, user_id: int, review_id: int) -> ReviewLike:
+async def like_review(session: AsyncSession, user_id: UUID, review_id: UUID) -> ReviewLike:
     review = (
         await session.execute(select(BookReview).where(BookReview.id == review_id))
     ).scalar_one_or_none()
@@ -302,7 +303,7 @@ async def like_review(session: AsyncSession, user_id: int, review_id: int) -> Re
     return row
 
 
-async def unlike_review(session: AsyncSession, user_id: int, review_id: int) -> bool:
+async def unlike_review(session: AsyncSession, user_id: UUID, review_id: UUID) -> bool:
     row = (
         await session.execute(
             select(ReviewLike).where(ReviewLike.user_id == user_id, ReviewLike.review_id == review_id)
@@ -315,7 +316,7 @@ async def unlike_review(session: AsyncSession, user_id: int, review_id: int) -> 
     return True
 
 
-async def get_review_metrics(session: AsyncSession, review_ids: list[int]) -> dict[int, dict[str, int]]:
+async def get_review_metrics(session: AsyncSession, review_ids: list[UUID]) -> dict[UUID, dict[str, int]]:
     if not review_ids:
         return {}
 
@@ -337,23 +338,66 @@ async def get_review_metrics(session: AsyncSession, review_ids: list[int]) -> di
 
     metrics = {rid: {"likes_count": 0, "replies_count": 0} for rid in review_ids}
     for review_id, count in like_rows:
-        metrics[int(review_id)]["likes_count"] = int(count)
+        metrics[review_id]["likes_count"] = int(count)
     for parent_review_id, count in reply_rows:
         if parent_review_id is not None:
-            metrics[int(parent_review_id)]["replies_count"] = int(count)
+            metrics[parent_review_id]["replies_count"] = int(count)
 
     return metrics
 
 
-async def create_shelf(session: AsyncSession, user_id: int, name: str, visibility: str) -> Shelf:
+async def _ensure_user_shelf_link(
+    session: AsyncSession, *, user_id: UUID, shelf_id: UUID, role: str = "owner"
+) -> None:
+    existing = (
+        await session.execute(
+            select(UserShelf).where(UserShelf.user_id == user_id, UserShelf.shelf_id == shelf_id)
+        )
+    ).scalar_one_or_none()
+    if existing:
+        if existing.role != role:
+            existing.role = role
+            session.add(existing)
+        return
+    session.add(UserShelf(user_id=user_id, shelf_id=shelf_id, role=role))
+
+
+async def backfill_user_shelf_links(session: AsyncSession) -> int:
+    """Ensure every existing shelf owner has a junction-table row."""
+    shelves = (await session.execute(select(Shelf))).scalars().all()
+    created = 0
+    for shelf in shelves:
+        if shelf.id is None:
+            continue
+        existing = (
+            await session.execute(
+                select(UserShelf).where(
+                    UserShelf.user_id == shelf.user_id,
+                    UserShelf.shelf_id == shelf.id,
+                )
+            )
+        ).scalar_one_or_none()
+        if existing is None:
+            session.add(UserShelf(user_id=shelf.user_id, shelf_id=shelf.id, role="owner"))
+            created += 1
+    if created:
+        await session.commit()
+    return created
+
+
+async def create_shelf(
+    session: AsyncSession, user_id: UUID, name: str, visibility: str, description: str | None = None
+) -> Shelf:
     existing = (
         await session.execute(select(Shelf).where(Shelf.user_id == user_id, Shelf.name == name))
     ).scalar_one_or_none()
     if existing:
         raise ValueError("Shelf name already exists")
 
-    row = Shelf(user_id=user_id, name=name, visibility=visibility)
+    row = Shelf(user_id=user_id, name=name, description=description, visibility=visibility)
     session.add(row)
+    await session.flush()
+    await _ensure_user_shelf_link(session, user_id=row.user_id, shelf_id=row.id, role="owner")
     await session.commit()
     await session.refresh(row)
     return row
@@ -361,7 +405,7 @@ async def create_shelf(session: AsyncSession, user_id: int, name: str, visibilit
 
 async def list_my_shelves(
     session: AsyncSession,
-    user_id: int,
+    user_id: UUID,
     skip: int = 0,
     limit: int = 20,
 ) -> Tuple[list[Shelf], int]:
@@ -436,18 +480,36 @@ async def list_public_shelves_for_book(
     return list(rows), int(total)
 
 
-async def get_shelf(session: AsyncSession, shelf_id: int) -> Shelf | None:
+async def get_shelf(session: AsyncSession, shelf_id: UUID) -> Shelf | None:
     """Get a single shelf by ID (no ownership check)."""
     return (
         await session.execute(select(Shelf).where(Shelf.id == shelf_id))
     ).scalar_one_or_none()
 
 
+async def user_can_access_shelf(
+    session: AsyncSession, *, user_id: UUID | None, shelf: Shelf
+) -> bool:
+    if shelf.visibility == "public":
+        return True
+    if user_id is None or shelf.id is None:
+        return False
+    if shelf.user_id == user_id:
+        return True
+    link = (
+        await session.execute(
+            select(UserShelf).where(UserShelf.user_id == user_id, UserShelf.shelf_id == shelf.id)
+        )
+    ).scalar_one_or_none()
+    return link is not None
+
+
 async def update_shelf(
     session: AsyncSession,
-    user_id: int,
-    shelf_id: int,
+    user_id: UUID,
+    shelf_id: UUID,
     name: str | None,
+    description: str | None,
     visibility: str | None,
 ) -> Shelf:
     shelf = (await session.execute(select(Shelf).where(Shelf.id == shelf_id))).scalar_one_or_none()
@@ -464,6 +526,9 @@ async def update_shelf(
             raise ValueError("Shelf name already exists")
         shelf.name = name
 
+    if description is not None:
+        shelf.description = description
+
     if visibility is not None:
         shelf.visibility = visibility
 
@@ -473,7 +538,7 @@ async def update_shelf(
     return shelf
 
 
-async def delete_shelf(session: AsyncSession, user_id: int, shelf_id: int) -> None:
+async def delete_shelf(session: AsyncSession, user_id: UUID, shelf_id: UUID) -> None:
     shelf = (await session.execute(select(Shelf).where(Shelf.id == shelf_id))).scalar_one_or_none()
     if not shelf:
         raise ValueError("Shelf not found")
@@ -485,14 +550,19 @@ async def delete_shelf(session: AsyncSession, user_id: int, shelf_id: int) -> No
     ).scalars().all()
     for item in items:
         await session.delete(item)
+    links = (
+        await session.execute(select(UserShelf).where(UserShelf.shelf_id == shelf_id))
+    ).scalars().all()
+    for link in links:
+        await session.delete(link)
     await session.delete(shelf)
     await session.commit()
 
 
 async def add_shelf_item(
     session: AsyncSession,
-    user_id: int,
-    shelf_id: int,
+    user_id: UUID,
+    shelf_id: UUID,
     isbn: str,
     position: int,
 ) -> ShelfItem:
@@ -519,15 +589,15 @@ async def add_shelf_item(
 
 async def list_shelf_items(
     session: AsyncSession,
-    user_id: int | None,
-    shelf_id: int,
+    user_id: UUID | None,
+    shelf_id: UUID,
     skip: int = 0,
     limit: int = 20,
 ) -> Tuple[list[ShelfItem], int]:
     shelf = (await session.execute(select(Shelf).where(Shelf.id == shelf_id))).scalar_one_or_none()
     if not shelf:
         raise ValueError("Shelf not found")
-    if shelf.user_id != user_id and shelf.visibility != "public":
+    if not await user_can_access_shelf(session, user_id=user_id, shelf=shelf):
         raise PermissionError("Shelf is private")
 
     total = (
@@ -547,7 +617,7 @@ async def list_shelf_items(
     return list(rows), int(total)
 
 
-async def remove_shelf_item(session: AsyncSession, user_id: int, shelf_id: int, isbn: str) -> None:
+async def remove_shelf_item(session: AsyncSession, user_id: UUID, shelf_id: UUID, isbn: str) -> None:
     shelf = (await session.execute(select(Shelf).where(Shelf.id == shelf_id))).scalar_one_or_none()
     if not shelf:
         raise ValueError("Shelf not found")
@@ -569,7 +639,7 @@ async def remove_shelf_item(session: AsyncSession, user_id: int, shelf_id: int, 
 async def get_book_social_stats(
     session: AsyncSession,
     isbn: str,
-    user_id: int | None = None,
+    user_id: UUID | None = None,
 ) -> dict:
     likes_count = (
         await session.execute(

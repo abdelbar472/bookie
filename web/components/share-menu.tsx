@@ -2,14 +2,18 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { Icon } from "@/components/icons";
 
 export default function ShareMenu({
   cardHref,
+  ogUrl,
   label = "Share",
   dark = false,
   className = "",
 }: {
   cardHref: string;
+  /** Full URL to the SVG Open Graph image for one-tap download. */
+  ogUrl?: string;
   label?: string;
   dark?: boolean;
   className?: string;
@@ -44,21 +48,58 @@ export default function ShareMenu({
       await navigator.clipboard.writeText(value);
       flash(message);
     } catch {
-      flash("Could not copy — use the share card link.");
+      flash("Could not copy.");
     }
   };
 
   const nativeShare = async () => {
     const url = window.location.href;
     if (navigator.share) {
+      const sharePayload: any = { title: document.title, url };
+      if (ogUrl) {
+        try {
+          const res = await fetch(ogUrl);
+          if (res.ok) {
+            const blob = await res.blob();
+            const file = new File([blob], "bookie-card.svg", { type: "image/svg+xml" });
+            sharePayload.files = [file];
+            if (navigator.canShare && !navigator.canShare(sharePayload)) {
+              delete sharePayload.files;
+            }
+          }
+        } catch {
+          // ignore; fall back to url-only share
+        }
+      }
       try {
-        await navigator.share({ title: document.title, url });
+        await navigator.share(sharePayload);
         return;
       } catch (err) {
         if (err instanceof DOMException && err.name === "AbortError") return;
       }
     }
     await copy(url, "Page link copied.");
+  };
+
+  const downloadSvg = async () => {
+    if (!ogUrl) return;
+    try {
+      const res = await fetch(ogUrl);
+      if (!res.ok) throw new Error("Could not build the card image.");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "bookie-card.svg";
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      setOpen(false);
+      flash("Card SVG downloaded.");
+    } catch {
+      flash("Could not download card SVG.");
+    }
   };
 
   return (
@@ -70,12 +111,7 @@ export default function ShareMenu({
         aria-expanded={open}
         aria-haspopup="menu"
       >
-        <svg aria-hidden="true" viewBox="0 0 24 24" className="sa-icon" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-          <circle cx="18" cy="5" r="3" />
-          <circle cx="6" cy="12" r="3" />
-          <circle cx="18" cy="19" r="3" />
-          <path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" />
-        </svg>
+        <Icon name="share" className="sa-icon" />
         {label}
       </button>
 
@@ -84,6 +120,15 @@ export default function ShareMenu({
           <button type="button" role="menuitem" onClick={() => void nativeShare()}>
             Share this page
           </button>
+          {ogUrl ? (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => void downloadSvg()}
+            >
+              Download card SVG
+            </button>
+          ) : null}
           <button
             type="button"
             role="menuitem"
@@ -99,15 +144,13 @@ export default function ShareMenu({
             Copy share card link
           </button>
           <Link role="menuitem" href={cardHref} onClick={() => setOpen(false)}>
-            Open share card →
+            Open share card
           </Link>
         </div>
       ) : null}
 
       {status ? (
-        <span className="sa-status" role="status">
-          {status}
-        </span>
+        <span className="sa-status" role="status">{status}</span>
       ) : null}
     </div>
   );

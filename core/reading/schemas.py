@@ -1,5 +1,7 @@
 """Pydantic schemas for the reading module."""
 
+from uuid import UUID
+
 from datetime import datetime
 from typing import Literal, Optional
 
@@ -24,8 +26,8 @@ class ProgressUpsertRequest(BaseModel):
 
 
 class ProgressResponse(BaseModel):
-    id: int
-    user_id: int
+    id: UUID
+    user_id: UUID
     isbn: str
     current_page: int
     total_pages: int | None
@@ -53,8 +55,8 @@ class QuoteCreateRequest(BaseModel):
 
 
 class QuoteResponse(BaseModel):
-    id: int
-    user_id: int
+    id: UUID
+    user_id: UUID
     isbn: str
     content: str
     page: Optional[int]
@@ -89,7 +91,7 @@ class EditionCreateRequest(BaseModel):
 
 
 class EditionResponse(BaseModel):
-    id: int
+    id: UUID
     isbn: str
     format: EditionFormat
     publisher: Optional[str]

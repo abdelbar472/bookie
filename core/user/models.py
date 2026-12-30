@@ -1,3 +1,5 @@
+from uuid import UUID, uuid4
+
 from sqlmodel import SQLModel, Field
 from datetime import datetime, timezone
 from typing import Optional
@@ -11,8 +13,8 @@ class UserProfile(SQLModel, table=True):
     """
     __tablename__ = "user_profiles"
 
-    id: Optional[int] = Field(default=None, primary_key=True)
-    user_id: int = Field(unique=True, index=True)   # matches auth service user.id
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    user_id: UUID = Field(unique=True, index=True)   # matches auth service user.id
 
     profile_picture: Optional[str] = Field(default=None, max_length=255)
     bio: Optional[str] = Field(default=None, max_length=500)

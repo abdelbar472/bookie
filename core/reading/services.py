@@ -2,6 +2,7 @@
 
 from datetime import datetime, timezone
 from typing import Tuple
+from uuid import UUID
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -29,7 +30,7 @@ def _ensure_tz(value):
 
 async def upsert_progress(
     session: AsyncSession,
-    user_id: int,
+    user_id: UUID,
     isbn: str,
     payload: ProgressUpsertRequest,
 ) -> BookProgress:
@@ -70,7 +71,7 @@ async def upsert_progress(
 
 
 async def get_progress(
-    session: AsyncSession, user_id: int, isbn: str
+    session: AsyncSession, user_id: UUID, isbn: str
 ) -> BookProgress | None:
     return (
         await session.execute(
@@ -81,7 +82,7 @@ async def get_progress(
 
 async def list_user_progress(
     session: AsyncSession,
-    user_id: int,
+    user_id: UUID,
     skip: int = 0,
     limit: int = 20,
 ) -> Tuple[list[BookProgress], int]:
@@ -107,7 +108,7 @@ async def list_user_progress(
 # ---------------------------------------------------------------------------
 
 async def create_quote(
-    session: AsyncSession, user_id: int, payload: QuoteCreateRequest
+    session: AsyncSession, user_id: UUID, payload: QuoteCreateRequest
 ) -> BookQuote:
     row = BookQuote(
         user_id=user_id,
@@ -124,7 +125,7 @@ async def create_quote(
     return row
 
 
-async def get_quote(session: AsyncSession, quote_id: int, user_id: int) -> BookQuote | None:
+async def get_quote(session: AsyncSession, quote_id: UUID, user_id: UUID) -> BookQuote | None:
     return (
         await session.execute(
             select(BookQuote).where(BookQuote.id == quote_id, BookQuote.user_id == user_id)
@@ -134,7 +135,7 @@ async def get_quote(session: AsyncSession, quote_id: int, user_id: int) -> BookQ
 
 async def list_user_quotes(
     session: AsyncSession,
-    user_id: int,
+    user_id: UUID,
     skip: int = 0,
     limit: int = 20,
 ) -> Tuple[list[BookQuote], int]:
@@ -178,7 +179,7 @@ async def list_book_quotes(
     return list(rows), int(total)
 
 
-async def delete_quote(session: AsyncSession, quote_id: int, user_id: int) -> bool:
+async def delete_quote(session: AsyncSession, quote_id: UUID, user_id: UUID) -> bool:
     row = await get_quote(session, quote_id, user_id)
     if not row:
         return False
@@ -236,7 +237,7 @@ async def get_editions_for_book(
 
 async def get_user_editions(
     session: AsyncSession,
-    user_id: int,
+    user_id: UUID,
     skip: int = 0,
     limit: int = 20,
 ) -> Tuple[list[BookEdition], int]:
@@ -260,7 +261,7 @@ async def get_user_editions(
 # ---------------------------------------------------------------------------
 
 async def record_view(
-    session: AsyncSession, user_id: int, isbn: str
+    session: AsyncSession, user_id: UUID, isbn: str
 ) -> BookView:
     """Record that a user viewed a book detail page."""
     row = (
@@ -279,7 +280,7 @@ async def record_view(
 
 
 async def get_user_viewed_isbns(
-    session: AsyncSession, user_id: int, limit: int = 100
+    session: AsyncSession, user_id: UUID, limit: int = 100
 ) -> list[str]:
     """ISBNs a user has viewed, most recent first."""
     rows = (
@@ -299,7 +300,7 @@ async def get_user_viewed_isbns(
 
 async def get_recommendations_for_user(
     session: AsyncSession,
-    user_id: int,
+    user_id: UUID,
     limit: int = 20,
 ) -> list[tuple[str, int, str]]:
     """
@@ -320,29 +321,33 @@ async def get_recommendations_for_user(
 
     user_isbn_set = set(user_isbns)
 
-    co_viewer_rows = (
+    # 1. Find other users who viewed any of the current user's books (co-viewers).
+    co_viewer_ids = (
         await session.execute(
-            select(BookView.user_id, BookView.isbn)
+            select(BookView.user_id)
             .where(BookView.isbn.in_(user_isbn_set))
             .where(BookView.user_id != user_id)
+            .distinct()
+        )
+    ).scalars().all()
+    if not co_viewer_ids:
+        return []
+
+    # 2. Find ALL books those co-viewers viewed (not just the shared ones).
+    co_viewed_rows = (
+        await session.execute(
+            select(BookView.user_id, BookView.isbn).where(BookView.user_id.in_(co_viewer_ids))
         )
     ).all()
 
-    co_viewer_isbns: dict[int, list[str]] = {}
-    for viewer_id, isbn in co_viewer_rows:
-        co_viewer_isbns.setdefault(viewer_id, []).append(isbn)
-
+    # 3. Candidates = books co-viewers viewed that the current user hasn't.
     candidate_scores: dict[str, int] = {}
     candidate_reasons: dict[str, str] = {}
-    for viewer_id, isbns in co_viewer_isbns.items():
-        shared_count = len([i for i in isbns if i in user_isbn_set])
-        weight = shared_count
-        for isbn in isbns:
-            if isbn in user_isbn_set:
-                continue
-            candidate_scores[isbn] = candidate_scores.get(isbn, 0) + weight
-            if isbn not in candidate_reasons:
-                candidate_reasons[isbn] = "Readers like you also read this"
+    for _viewer_id, isbn in co_viewed_rows:
+        if isbn in user_isbn_set:
+            continue
+        candidate_scores[isbn] = candidate_scores.get(isbn, 0) + 1
+        candidate_reasons.setdefault(isbn, "Readers like you also read this")
 
     ranked = sorted(candidate_scores.items(), key=lambda x: x[1], reverse=True)
     return [(isbn, score, candidate_reasons.get(isbn, "Recommended for you")) for isbn, score in ranked[:limit]]

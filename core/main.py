@@ -21,7 +21,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from .config import settings
-from .database import create_db_and_tables
+from .database import AsyncSessionLocal, create_db_and_tables
 from .events import is_enabled as kafka_events_enabled
 from .events import published_count, start_events, stop_events, topic_name
 from .integrations import close_external_channels
@@ -48,6 +48,16 @@ async def lifespan(app: FastAPI):
     logger.info("🚀 Monolith startup – creating tables for all modules…")
     await create_db_and_tables()
     logger.info("✅ Database ready (auth / user / follow / social tables)")
+    # Backfill junction rows for pre-existing shelves (owner -> user_shelves).
+    try:
+        from .social.services import backfill_user_shelf_links
+
+        async with AsyncSessionLocal() as session:
+            created = await backfill_user_shelf_links(session)
+        if created:
+            logger.info("Backfilled %s user_shelves owner links", created)
+    except Exception:
+        logger.exception("Could not backfill user_shelves links")
     await start_events()
     yield
     logger.info("🛑 Closing external gateways…")

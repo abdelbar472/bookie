@@ -1,3 +1,5 @@
+from uuid import UUID, uuid4
+
 from datetime import datetime, timezone
 from typing import Optional
 
@@ -15,9 +17,7 @@ class Follow(SQLModel, table=True):
         UniqueConstraint("follower_id", "followee_id", name="uq_follow_pair"),
     )
 
-    id: Optional[int] = Field(default=None, primary_key=True)
-    follower_id: int = Field(index=True)   # the user who follows
-    followee_id: int = Field(index=True)   # the user being followed
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    follower_id: UUID = Field(index=True)   # the user who follows
+    followee_id: UUID = Field(index=True)   # the user being followed
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-
-

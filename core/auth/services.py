@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 from typing import Optional
+from uuid import UUID
 import secrets
 import logging
 
@@ -51,7 +52,7 @@ def decode_access_token(token: str) -> Optional[TokenData]:
         if sub is None or token_type != "access":
             return None
 
-        return TokenData(user_id=int(sub), username=username)
+        return TokenData(user_id=UUID(sub), username=username)
     except (JWTError, ValueError, TypeError) as exc:
         logger.warning("Token decode error: %s", exc)
         return None
@@ -69,7 +70,7 @@ async def get_user_by_email(session: AsyncSession, email: str) -> Optional[User]
     return result.scalar_one_or_none()
 
 
-async def get_user_by_id(session: AsyncSession, user_id: int) -> Optional[User]:
+async def get_user_by_id(session: AsyncSession, user_id: UUID) -> Optional[User]:
     result = await session.execute(select(User).where(User.id == user_id))
     return result.scalar_one_or_none()
 
@@ -100,7 +101,7 @@ async def authenticate_user(
 
 
 async def store_refresh_token(
-    session: AsyncSession, user_id: int, token: str
+    session: AsyncSession, user_id: UUID, token: str
 ) -> RefreshToken:
     expires_at = datetime.now(timezone.utc) + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
     db_token = RefreshToken(token=token, user_id=user_id, expires_at=expires_at)

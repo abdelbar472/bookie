@@ -1,15 +1,15 @@
 export type ReviewAuthor = {
-  id: number;
+  id: string;
   username: string;
   full_name: string;
   avatar_url: string | null;
 };
 
 export type Review = {
-  id: number;
-  user_id: number;
+  id: string;
+  user_id: string;
   isbn: string;
-  parent_review_id: number | null;
+  parent_review_id: string | null;
   title: string;
   content: string;
   likes_count: number;
@@ -22,7 +22,7 @@ export type Review = {
 export type ReviewList = { items: Review[]; total: number };
 
 export type UserSummary = {
-  id: number;
+  id: string;
   username: string;
   full_name: string;
   bio: string | null;
@@ -33,7 +33,7 @@ export type UserSummary = {
 export type UserSummaryList = { items: UserSummary[]; total: number };
 
 export type UserProfile = {
-  id: number;
+  id: string;
   username: string;
   email: string;
   full_name: string;
@@ -52,17 +52,18 @@ export type UserProfile = {
 };
 
 export type Shelf = {
-  id: number;
-  user_id: number;
+  id: string;
+  user_id: string;
   name: string;
+  description: string | null;
   visibility: string;
   created_at: string;
   updated_at: string;
 };
 
 export type ShelfBookItem = {
-  id: number;
-  shelf_id: number;
+  id: string;
+  shelf_id: string;
   isbn: string;
   position: number;
   created_at: string;
@@ -75,13 +76,13 @@ export type ShelfBookItem = {
 
 export type ShelfBookList = { items: ShelfBookItem[]; total: number };
 
-export async function getShelf(authFetch: typeof fetch, shelfId: number) {
+export async function getShelf(authFetch: typeof fetch, shelfId: string) {
   const res = await authFetch(`/api/bff/core/social/shelves/${shelfId}`);
   if (!res.ok) throw new Error(await readError(res, "Could not load shelf."));
   return (await res.json()) as Shelf;
 }
 
-export async function getShelfBooks(authFetch: typeof fetch, shelfId: number, skip = 0, limit = 20) {
+export async function getShelfBooks(authFetch: typeof fetch, shelfId: string, skip = 0, limit = 20) {
   const res = await authFetch(
     `/api/bff/core/social/shelves/${shelfId}/books?skip=${skip}&limit=${limit}`,
   );
@@ -91,7 +92,7 @@ export async function getShelfBooks(authFetch: typeof fetch, shelfId: number, sk
 
 export async function listUserShelves(
   authFetch: typeof fetch,
-  userId: number,
+  userId: string,
   skip = 0,
   limit = 20,
 ) {
@@ -104,7 +105,7 @@ export async function listUserShelves(
 
 export async function listUserReviews(
   authFetch: typeof fetch,
-  userId: number,
+  userId: string,
   skip = 0,
   limit = 20,
 ) {
@@ -164,7 +165,7 @@ export function initials(value?: string | null) {
 export function displayName(person?: {
   full_name?: string | null;
   username?: string | null;
-  id?: number | null;
+  id?: string | null;
 }) {
   if (!person) return "Reader";
   return person.full_name?.trim() || person.username?.trim() || `Reader #${person.id ?? "?"}`;
@@ -174,4 +175,20 @@ export function safeWebsite(value?: string | null) {
   const clean = (value || "").trim();
   if (!clean) return null;
   return /^https?:\/\//i.test(clean) ? clean : `https://${clean}`;
+}
+
+export type ShelfVisibility = "private" | "public";
+
+export async function updateShelf(
+  authFetch: typeof fetch,
+  shelfId: string,
+  updates: { name?: string; description?: string; visibility?: ShelfVisibility },
+) {
+  const res = await authFetch(`/api/bff/core/social/shelves/${shelfId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(updates),
+  });
+  if (!res.ok) throw new Error(await readError(res, "Could not update shelf."));
+  return (await res.json()) as Shelf;
 }

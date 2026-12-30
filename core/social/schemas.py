@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from datetime import datetime
 from typing import Literal
 
@@ -6,7 +8,7 @@ from pydantic import BaseModel, Field
 
 class LikeResponse(BaseModel):
     isbn: str
-    user_id: int
+    user_id: UUID
     created_at: datetime
 
     model_config = {"from_attributes": True}
@@ -18,7 +20,7 @@ class RatingUpsertRequest(BaseModel):
 
 class RatingResponse(BaseModel):
     isbn: str
-    user_id: int
+    user_id: UUID
     rating: float
     created_at: datetime
     updated_at: datetime
@@ -45,17 +47,17 @@ class ReviewUpdateRequest(BaseModel):
 
 class ReviewAuthor(BaseModel):
     """Public byline for a review or comment."""
-    id: int
+    id: UUID
     username: str
     full_name: str = ""
     avatar_url: str | None = None
 
 
 class ReviewResponse(BaseModel):
-    id: int
-    user_id: int
+    id: UUID
+    user_id: UUID
     isbn: str
-    parent_review_id: int | None = None
+    parent_review_id: UUID | None = None
     title: str
     content: str
     likes_count: int = 0
@@ -73,8 +75,8 @@ class ReviewListResponse(BaseModel):
 
 
 class ReviewLikeResponse(BaseModel):
-    review_id: int
-    user_id: int
+    review_id: UUID
+    user_id: UUID
     created_at: datetime
 
     model_config = {"from_attributes": True}
@@ -82,18 +84,21 @@ class ReviewLikeResponse(BaseModel):
 
 class ShelfCreateRequest(BaseModel):
     name: str = Field(min_length=2, max_length=120)
+    description: str | None = Field(default=None, max_length=500)
     visibility: Literal["private", "public"] = "private"
 
 
 class ShelfUpdateRequest(BaseModel):
     name: str | None = Field(default=None, min_length=2, max_length=120)
+    description: str | None = Field(default=None, max_length=500)
     visibility: Literal["private", "public"] | None = None
 
 
 class ShelfResponse(BaseModel):
-    id: int
-    user_id: int
+    id: UUID
+    user_id: UUID
     name: str
+    description: str | None = None
     visibility: str
     created_at: datetime
     updated_at: datetime
@@ -108,8 +113,8 @@ class ShelfItemCreateRequest(BaseModel):
 
 
 class ShelfItemResponse(BaseModel):
-    id: int
-    shelf_id: int
+    id: UUID
+    shelf_id: UUID
     isbn: str
     position: int
     created_at: datetime
@@ -123,8 +128,8 @@ class ShelfItemListResponse(BaseModel):
 
 
 class ShelfBookItemResponse(BaseModel):
-    id: int
-    shelf_id: int
+    id: UUID
+    shelf_id: UUID
     isbn: str
     position: int
     created_at: datetime
